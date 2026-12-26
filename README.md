@@ -1,6 +1,6 @@
 # THY Fiyat Radarı ✈
 
-Birden çok destinasyonu ve tarih aralığını Google Flights üzerinden sorgular, yalnızca Turkish Airlines (`TK`) sonuçlarını gösterir ve en düşük fiyatları GitHub Pages panosunda sunar.
+Birden çok destinasyonu ve tarih aralığını SerpApi aracılığıyla Google Flights üzerinden sorgular, yalnızca Turkish Airlines (`TK`) sonuçlarını gösterir ve en düşük fiyatları GitHub Pages panosunda sunar.
 
 ## Neler var?
 
@@ -82,4 +82,14 @@ Geçerli örnek:
 
 ## Veri kaynağı ve sınırlamalar
 
-THY sitesi bot koruması nedeniyle doğrudan taranmaz. Fiyatlar `fast-flights` aracılığıyla Google Flights verisinden alınır ve TK uçuşlarıyla sınırlandırılır. Bu resmî bir THY API entegrasyonu değildir; Google sayfa yapısı değişirse geçici sorgu sorunları yaşanabilir. Fiyatlar bilgilendirme amaçlıdır ve rezervasyon anında farklılaşabilir.
+Fiyatlar [SerpApi](https://serpapi.com/google-flights-api) aracılığıyla Google Flights verisinden alınır ve TK uçuşlarıyla sınırlandırılır. Bu resmî bir THY API entegrasyonu değildir. Fiyatlar bilgilendirme amaçlıdır ve rezervasyon anında farklılaşabilir.
+
+### Anahtar
+
+SerpApi anahtarı depoda **Settings → Secrets and variables → Actions** altında `SERPAPI_KEY` adıyla saklanır. Dosyalara ya da panoya yazılmaz.
+
+### Arama hakkı
+
+Her rota ve gidiş tarihi bir arama hakkı kullanır (9 rota × 4 tarih = 36). Ücretsiz planda ayda 250, saatte 50 arama vardır. Tarama başlamadan anahtar, tarihler ve kalan hak denetlenir; yetersizse hiçbir arama yapılmadan durulur. Geçmiş tarihler sorgulanmaz.
+
+Hiçbir fiyat alınamayan tarama başarısız sayılır ve yayımlanmış veriler değişmez.

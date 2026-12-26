@@ -10,6 +10,9 @@ import os
 import signal
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -17,7 +20,11 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "docs" / "config.json"
 OUTPUT_PATH = ROOT / "docs" / "data" / "results.json"
 HISTORY_PATH = ROOT / "docs" / "data" / "history.jsonl"
-PROXY = os.environ.get("FF_PROXY") or None
+SERPAPI_ARAMA = "https://serpapi.com/search.json"
+SERPAPI_HESAP = "https://serpapi.com/account.json"
+KABINLER = {"economy": 1, "premium-economy": 2, "business": 3, "first": 4}
+# SerpApi "stops": 0 farketmez, 1 aktarmasız, 2 en fazla 1, 3 en fazla 2 aktarma
+AKTARMA_KODLARI = {None: 0, 0: 1, 1: 2, 2: 3}
 IATA_DUZELTMELERI = {"HGK": "HKG", "DWF": "DFW"}
 SEHIRLER = {
     "IST": "İstanbul",
@@ -84,6 +91,12 @@ def tarih_uret(tarihler: dict[str, Any]) -> Iterable[dt.date]:
         gun += dt.timedelta(days=adim)
 
 
+def gelecek_tarihler(rota: dict[str, Any], bugun: dt.date | None = None) -> list[dt.date]:
+    """Geçmiş tarihler sorgulanamaz; kota harcamamaları için baştan elenir."""
+    bugun = bugun or dt.date.today()
+    return [gun for gun in tarih_uret(rota["tarihler"]) if gun >= bugun]
+
+
 def rotalari_ac(config: dict[str, Any]) -> list[dict[str, Any]]:
     rotalar: list[dict[str, Any]] = []
     for blok in config.get("rotalar", []):
@@ -128,7 +141,9 @@ def secili_rotalar(
 
 
 def matrix_yaz(config: dict[str, Any], bolge: str | None, anahtar: str | None) -> int:
-    rotalar = secili_rotalar(config, bolge, anahtar)
+    rotalar = [
+        rota for rota in secili_rotalar(config, bolge, anahtar) if gelecek_tarihler(rota)
+    ]
     matrix = {
         "include": [
             {
@@ -149,69 +164,161 @@ def matrix_yaz(config: dict[str, Any], bolge: str | None, anahtar: str | None) -
     return 0
 
 
-def sorgula(rota: dict[str, Any], gidis: dt.date, ayarlar: dict[str, Any]):
-    from fast_flights import FlightQuery, Passengers, create_query, get_flights
-    from fast_flights.exceptions import FlightsNotFound
+class FiyatBulunamadi(Exception):
+    """Kaynak yanıt verdi ama uygun fiyat yok."""
 
+
+class AnahtarHatasi(Exception):
+    """SerpApi anahtarı eksik ya da geçersiz."""
+
+
+class KotaHatasi(Exception):
+    """SerpApi aylık ya da saatlik arama hakkı doldu."""
+
+
+class GeciciHata(Exception):
+    """Yeniden denenebilir bağlantı ya da kaynak hatası."""
+
+
+def serpapi_getir(adres: str, parametreler: dict[str, Any], sure: float = 90) -> dict[str, Any]:
+    """İstek gönderir. Hata iletilerine anahtarı içeren adres hiçbir zaman yazılmaz."""
+    anahtar = (os.environ.get("SERPAPI_KEY") or "").strip()
+    if not anahtar:
+        raise AnahtarHatasi("SERPAPI_KEY tanımlı değil")
+    sorgu = urllib.parse.urlencode({**parametreler, "api_key": anahtar})
+    istek = urllib.request.Request(
+        f"{adres}?{sorgu}", headers={"User-Agent": "thy-fiyat-radari"}
+    )
+    try:
+        with urllib.request.urlopen(istek, timeout=sure) as yanit:
+            return json.loads(yanit.read().decode("utf-8"))
+    except urllib.error.HTTPError as hata:
+        try:
+            ileti = str(json.loads(hata.read().decode("utf-8")).get("error") or "")
+        except Exception:  # noqa: BLE001
+            ileti = ""
+        ileti = ileti.replace(anahtar, "***")[:200]
+        if hata.code in (401, 403):
+            raise AnahtarHatasi(f"SerpApi anahtarı kabul edilmedi ({hata.code})") from None
+        if hata.code == 429:
+            raise KotaHatasi(ileti or "SerpApi arama hakkı doldu") from None
+        if hata.code >= 500:
+            raise GeciciHata(f"SerpApi sunucu hatası ({hata.code})") from None
+        raise ValueError(f"SerpApi isteği reddetti ({hata.code}): {ileti}") from None
+    except RotaZamanAsimi:
+        raise
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as hata:
+        raise GeciciHata(f"SerpApi bağlantı hatası: {type(hata).__name__}") from None
+
+
+def sorgu_parametreleri(
+    rota: dict[str, Any], gidis: dt.date, ayarlar: dict[str, Any]
+) -> dict[str, Any]:
     tip = str(rota.get("seyahatTipi", "O")).upper()
+    aktarma = rota.get("maxAktarma", ayarlar.get("maxAktarma"))
+    if aktarma is not None:
+        aktarma = int(aktarma)
     havayollari = rota.get("havayolular") or ayarlar.get("havayolular") or ["TK"]
-    max_aktarma = rota.get("maxAktarma", ayarlar.get("maxAktarma"))
-    para = str(ayarlar.get("paraBirimiTercihi") or "TRY").upper()
-
-    ucuslar = [
-        FlightQuery(
-            date=gidis.isoformat(),
-            from_airport=rota["kalkis"],
-            to_airport=rota["varis"],
-            max_stops=max_aktarma,
-            airlines=havayollari,
-        )
-    ]
+    parametreler = {
+        "engine": "google_flights",
+        "departure_id": rota["kalkis"],
+        "arrival_id": rota["varis"],
+        "outbound_date": gidis.isoformat(),
+        "type": 1 if tip == "R" else 2,
+        "include_airlines": ",".join(havayollari),
+        "stops": AKTARMA_KODLARI.get(aktarma, 0),
+        "travel_class": KABINLER.get(str(ayarlar.get("kabin", "economy")), 1),
+        "adults": int(ayarlar.get("yolcuSayisi", 1)),
+        "currency": str(ayarlar.get("paraBirimiTercihi") or "TRY").upper(),
+        "hl": "tr",
+        "gl": "tr",
+        # Google Flights sayfasında görünen sonuçların aynısını ister.
+        "deep_search": "true",
+    }
     if tip == "R":
         donus = gidis + dt.timedelta(days=int(rota.get("konaklamaGun", 7)))
-        ucuslar.append(
-            FlightQuery(
-                date=donus.isoformat(),
-                from_airport=rota["varis"],
-                to_airport=rota["kalkis"],
-                max_stops=max_aktarma,
-                airlines=havayollari,
-            )
-        )
+        parametreler["return_date"] = donus.isoformat()
+    return parametreler
 
-    sonuc = get_flights(
-        create_query(
-            flights=ucuslar,
-            trip="round-trip" if tip == "R" else "one-way",
-            seat=ayarlar.get("kabin", "economy"),
-            passengers=Passengers(adults=int(ayarlar.get("yolcuSayisi", 1))),
-            language="tr",
-            currency=para,
-        ),
-        proxy=PROXY,
-    )
-    fiyatli = [ucus for ucus in sonuc if getattr(ucus, "price", 0) and ucus.price > 0]
+
+def en_ucuzu_sec(yanit: dict[str, Any]) -> tuple[float, int, int | None]:
+    """"En iyi" ve "diğer" uçuşların tümünden en ucuzunu seçer."""
+    durum = (yanit.get("search_metadata") or {}).get("status")
+    if durum == "Error":
+        raise GeciciHata(f"SerpApi araması tamamlanamadı: {yanit.get('error') or ''}"[:200])
+    ucuslar = [*(yanit.get("best_flights") or []), *(yanit.get("other_flights") or [])]
+    if not ucuslar and durum != "Success":
+        raise ValueError("SerpApi yanıtı beklenen biçimde değil")
+    fiyatli = [
+        ucus
+        for ucus in ucuslar
+        if isinstance(ucus.get("price"), (int, float)) and ucus["price"] > 0
+    ]
     if not fiyatli:
-        raise FlightsNotFound("uygun fiyatlı TK uçuşu bulunamadı")
-
-    en_ucuz = min(fiyatli, key=lambda ucus: ucus.price)
-    bacaklar = getattr(en_ucuz, "flights", None)
+        raise FiyatBulunamadi(
+            "uçuş var, fiyatı yayımlanmamış" if ucuslar else "uygun TK uçuşu bulunamadı"
+        )
+    en_ucuz = min(fiyatli, key=lambda ucus: ucus["price"])
+    bacaklar = en_ucuz.get("flights")
     aktarma = max(len(bacaklar) - 1, 0) if bacaklar else None
-    return float(en_ucuz.price), para, len(fiyatli), aktarma
+    return float(en_ucuz["price"]), len(fiyatli), aktarma
 
 
-def tekrar_edilebilir_hata(hata: Exception) -> bool:
-    ad = type(hata).__name__.lower()
-    metin = str(hata).lower()
-    isaretler = ("timeout", "connection", "proxy", "temporar", "429", "503", "network")
-    return any(isaret in ad or isaret in metin for isaret in isaretler)
+def sorgula(rota: dict[str, Any], gidis: dt.date, ayarlar: dict[str, Any]):
+    parametreler = sorgu_parametreleri(rota, gidis, ayarlar)
+    tutar, aday, aktarma = en_ucuzu_sec(serpapi_getir(SERPAPI_ARAMA, parametreler))
+    return tutar, parametreler["currency"], aday, aktarma
+
+
+def kota_oku() -> dict[str, int]:
+    """Hesap sorgusu ücretsizdir ve arama hakkından düşmez."""
+    hesap = serpapi_getir(SERPAPI_HESAP, {}, sure=30)
+    kalan = int(hesap.get("total_searches_left") or 0)
+    saatlik = hesap.get("account_rate_limit_per_hour")
+    bu_saat = int(hesap.get("this_hour_searches") or 0)
+    return {
+        "kalan": kalan,
+        "aylik": int(hesap.get("searches_per_month") or 0),
+        "saatlikKalan": max(0, int(saatlik) - bu_saat) if saatlik else kalan,
+    }
+
+
+def on_denetim(
+    tur: str, config: dict[str, Any], bolge: str | None, anahtar: str | None
+) -> int:
+    """Tarama başlamadan anahtar, tarih ve kotayı denetler; sorun varsa durdurur."""
+    gerekli = sum(
+        len(gelecek_tarihler(rota)) for rota in secili_rotalar(config, bolge, anahtar)
+    )
+    try:
+        if tur == "tarih":
+            if not gerekli:
+                raise ValueError("Seçilen kapsamda bugünden sonrasına ait gidiş tarihi yok.")
+            print(f"{gerekli} sorgu yapılacak.")
+            return 0
+        kota = kota_oku()
+        if tur == "kota":
+            if gerekli > kota["kalan"]:
+                raise KotaHatasi(f"{gerekli} arama gerekli, bu ay {kota['kalan']} hak kaldı.")
+            if gerekli > kota["saatlikKalan"]:
+                raise KotaHatasi(
+                    f"{gerekli} arama gerekli, bu saat {kota['saatlikKalan']} hak kaldı."
+                )
+        print(f"SerpApi: bu ay {kota['kalan']}, bu saat {kota['saatlikKalan']} arama hakkı var.")
+        return 0
+    except (AnahtarHatasi, KotaHatasi, GeciciHata, ValueError) as hata:
+        print(f"::error::{hata}")
+        return 1
 
 
 def hata_turu(hata: Exception) -> str:
-    metin = f"{type(hata).__name__} {hata}".lower()
-    if isinstance(hata, TimeoutError) or "timeout" in metin:
+    if isinstance(hata, AnahtarHatasi):
+        return "anahtar"
+    if isinstance(hata, KotaHatasi):
+        return "kota"
+    if isinstance(hata, TimeoutError):
         return "zaman-asimi"
-    if any(x in metin for x in ("connection", "network", "proxy", "429", "503")):
+    if isinstance(hata, GeciciHata):
         return "baglanti"
     if isinstance(hata, (IndexError, TypeError, ValueError, KeyError, AttributeError)):
         return "veri-ayristirma"
@@ -252,22 +359,32 @@ def rota_sorgula(
     cikis: Path,
     max_saniye: int | None = None,
 ) -> int:
-    from fast_flights.exceptions import FlightsNotFound
-
     simdi = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    bekleme = max(0.0, float(ayarlar.get("istekArasiBeklemeSn", 2.5)))
+    bekleme = max(0.0, float(ayarlar.get("istekArasiBeklemeSn", 0.5)))
     deneme_sayisi = max(1, int(ayarlar.get("yenidenDenemeSayisi", 2)))
     sonuclar: list[dict[str, Any]] = []
-    tarihler = list(tarih_uret(rota["tarihler"]))
+    tarihler = gelecek_tarihler(rota)
     max_saniye = max_saniye or int(ayarlar.get("rotaZamanSiniriSn", 210))
     baslangic = time.monotonic()
     sinyal_destegi = hasattr(signal, "SIGALRM") and hasattr(signal, "setitimer")
     onceki_isleyici = None
+    durduran: Exception | None = None
     if sinyal_destegi:
         onceki_isleyici = signal.signal(signal.SIGALRM, _zaman_asimi_sinyali)
 
     for sira, gidis in enumerate(tarihler, start=1):
         hucre = hucre_taslagi(rota, gidis, simdi)
+        if durduran is not None:
+            # Anahtar ya da kota sorunu sonraki tarihlerde de sürer; boşuna istek atılmaz.
+            hucre.update(
+                {
+                    "durum": "hata",
+                    "hataTuru": hata_turu(durduran),
+                    "detay": str(durduran)[:300],
+                }
+            )
+            sonuclar.append(hucre)
+            continue
         kalan = max_saniye - (time.monotonic() - baslangic)
         if kalan <= 0:
             hucre.update(
@@ -301,35 +418,22 @@ def rota_sorgula(
                 if aktarma is not None:
                     hucre["aktarma"] = aktarma
                 break
-            except FlightsNotFound as hata:
-                hucre.update(
-                    {"durum": "fiyat-bulunamadi", "detay": str(hata)[:240]}
-                )
-                break
-            except (IndexError, TypeError, ValueError, KeyError, AttributeError) as hata:
-                hucre.update(
-                    {
-                        "durum": "hata",
-                        "hataTuru": "veri-ayristirma",
-                        "detay": (
-                            "Google Flights yanıtı ayrıştırılamadı: "
-                            f"{type(hata).__name__}: {hata}"
-                        )[:300],
-                    }
-                )
+            except FiyatBulunamadi as hata:
+                hucre.update({"durum": "fiyat-bulunamadi", "detay": str(hata)[:240]})
                 break
             except Exception as hata:  # noqa: BLE001
+                if isinstance(hata, (AnahtarHatasi, KotaHatasi)):
+                    durduran = hata
                 son_deneme = deneme == deneme_sayisi - 1
-                if son_deneme or not tekrar_edilebilir_hata(hata):
+                if son_deneme or not isinstance(hata, GeciciHata):
                     hucre.update(
                         {
                             "durum": "hata",
                             "hataTuru": hata_turu(hata),
-                            "detay": f"{type(hata).__name__}: {hata}"[:300],
+                            "detay": str(hata)[:300],
                         }
                     )
                     break
-                hucre["deneme"] = deneme + 2
                 time.sleep(min(4 * (deneme + 1), max(0, kalan)))
             finally:
                 if sinyal_destegi:
@@ -445,6 +549,17 @@ def birlestir(parca_dizini: Path) -> int:
                 onceki_fiyati_ekle(hucre, eski_harita.get(hucre_anahtari(hucre)))
             )
 
+    if yeni_sonuclar and all(h.get("durum") == "hata" for h in yeni_sonuclar):
+        nedenler = sorted({str(h.get("detay") or h.get("hataTuru")) for h in yeni_sonuclar})
+        print(f"::error::Hiçbir fiyat alınamadı, önceki veriler korundu: {nedenler[0]}")
+        return 1
+
+    try:
+        kota = kota_oku()
+    except Exception as hata:  # noqa: BLE001
+        print(f"Kota bilgisi okunamadı: {hata}")
+        kota = None
+
     tum_hucreler = korunan + yeni_sonuclar
     simdi = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     bolge_zamanlari = dict(eski.get("bolgeGuncellemeZamanlari") or {})
@@ -454,7 +569,8 @@ def birlestir(parca_dizini: Path) -> int:
     durumlar = [hucre.get("durum") for hucre in tum_hucreler]
     cikti = {
         "guncellemeZamani": simdi,
-        "kaynak": "google-flights (Turkish Airlines filtreli)",
+        "kaynak": "Google Flights, SerpApi üzerinden (Turkish Airlines filtreli)",
+        "kota": {**kota, "zaman": simdi} if kota else eski.get("kota"),
         "sorgulananBolge": (
             payloadlar[0]["bolge"]
             if len({p["bolge"] for p in payloadlar}) == 1
@@ -502,6 +618,7 @@ def birlestir(parca_dizini: Path) -> int:
                     "donusTarihi": hucre.get("donusTarihi"),
                     "tutar": hucre["tutar"],
                     "paraBirimi": hucre["paraBirimi"],
+                    "kaynak": "serpapi",
                 },
                 ensure_ascii=False,
             )
@@ -521,6 +638,7 @@ def birlestir(parca_dizini: Path) -> int:
 def argumanlar() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--matrix", action="store_true")
+    parser.add_argument("--check", choices=["anahtar", "tarih", "kota"])
     parser.add_argument("--route")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--merge", type=Path)
@@ -535,6 +653,8 @@ def main() -> int:
     bolge = bolge_secimi(args.region or os.environ.get("BOLGE"))
     anahtar = args.route or os.environ.get("ROTA")
 
+    if args.check:
+        return on_denetim(args.check, config, bolge, anahtar)
     if args.matrix:
         return matrix_yaz(config, bolge, anahtar)
     if args.merge:
@@ -549,7 +669,7 @@ def main() -> int:
             args.output or Path("partial.json"),
             args.max_seconds,
         )
-    raise SystemExit("--matrix, --route veya --merge seçeneklerinden biri gerekli.")
+    raise SystemExit("--check, --matrix, --route veya --merge seçeneklerinden biri gerekli.")
 
 
 if __name__ == "__main__":

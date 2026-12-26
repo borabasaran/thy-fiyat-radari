@@ -26,19 +26,27 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       route_count: ${{ steps.matrix.outputs.route_count }}
+    env:
+      BOLGE: ${{ inputs.bolge || 'hepsi' }}
+      ROTA: ${{ inputs.rota || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+          ref: ${{ github.ref_name }}
+      # Pano, durdurulan taramanın nedenini bu adım adlarından okur.
+      - name: Tarih denetimi
+        run: python3 scripts/fetch_prices.py --check tarih
+      - name: Anahtar denetimi
+        env:
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        run: python3 scripts/fetch_prices.py --check anahtar
+      - name: Kota denetimi
+        env:
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        run: python3 scripts/fetch_prices.py --check kota
       - id: matrix
         name: Rota matrisini oluştur
-        env:
-          BOLGE: ${{ inputs.bolge || 'hepsi' }}
-          ROTA: ${{ inputs.rota || '' }}
-        run: python scripts/fetch_prices.py --matrix
+        run: python3 scripts/fetch_prices.py --matrix
 
   sorgula:
     name: Rota · ${{ matrix.key }}
@@ -54,19 +62,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Bağımlılıkları kur
-        run: |
-          python -m pip install --upgrade pip
-          pip install "fast-flights==3.0.2" "typing_extensions>=4.12"
+          ref: ${{ github.ref_name }}
       - name: Rotayı sorgula
         env:
-          FF_PROXY: ${{ secrets.FF_PROXY }}
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
         run: >-
-          python scripts/fetch_prices.py
+          python3 scripts/fetch_prices.py
           --route "${{ matrix.key }}"
           --max-seconds 210
           --output "partials/${{ matrix.key }}.json"
@@ -89,10 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+          ref: ${{ github.ref_name }}
       - name: Rota sonuçlarını indir
         uses: actions/download-artifact@v4
         with:
@@ -100,7 +98,9 @@ jobs:
           path: partials
           merge-multiple: true
       - name: Sonuçları birleştir
-        run: python scripts/fetch_prices.py --merge partials
+        env:
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        run: python3 scripts/fetch_prices.py --merge partials
       - name: Sonuçları ve geçmişi commit'le
         run: |
           git config user.name "fiyat-radari-bot"
@@ -114,7 +114,7 @@ jobs:
   yayinla:
     name: GitHub Pages'i yayınla
     needs: birlestir
-    if: ${{ always() && needs.birlestir.result == 'success' }}
+    if: ${{ always() && github.ref_name == 'main' && needs.birlestir.result == 'success' }}
     permissions:
       contents: read
       pages: write
