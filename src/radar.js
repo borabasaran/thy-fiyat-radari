@@ -20,7 +20,13 @@ const gecmisYolu = (k) => 'gecmis/' + k + '.json';
 export const bugunIstanbul = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(d);
 
 function bosDurum() {
-  return { rotalar: ILK_ROTALAR.map((r) => ({ ...r })), taramalar: {}, harcanan: ONCEKI_HARCAMA, gunluk: { gun: '', adet: 0 } };
+  return { rotalar: ILK_ROTALAR.map((r) => ({ ...r })), taramalar: {}, harcanan: ONCEKI_HARCAMA, gunluk: { gun: '', adet: 0 }, sayimDuzeltme: true };
+}
+
+// 27 Aralık 2026'da kaydedilemeyen dört taramanın harcadığı en çok 12 arama sayaca bir kez eklenir.
+function tamamla(d) {
+  if (!d.sayimDuzeltme) { d.harcanan += 12; d.sayimDuzeltme = true; }
+  return d;
 }
 
 function kota(d) {
@@ -66,7 +72,8 @@ export function ignavArayici(getir = fetch, beklemeMs = 1500) {
 }
 
 export function radarKur({ depo, ara, saat = Date.now }) {
-  const durumOku = async () => (await depo.oku(DURUM)).veri ?? bosDurum();
+  const durumOku = async () => tamamla((await depo.oku(DURUM)).veri ?? bosDurum());
+  const durumYaz = (degistir) => guncelle(depo, DURUM, bosDurum, (v) => { degistir(tamamla(v)); });
   const rotaBul = (d, k) => {
     const r = d.rotalar.find((x) => anahtar(x) === k);
     if (!r) throw new GirdiHatasi('Bu rota listede yok.');
@@ -142,10 +149,18 @@ export function radarKur({ depo, ara, saat = Date.now }) {
       zaman: new Date(saat()).toISOString(), ...o, max_aktarma: rota.max_aktarma ?? null,
       durum: hata ? 'kismi' : fiyatli ? 'tamam' : 'bos', takvim, kesin, arama: harcanan, uyari
     };
-    const yeni = await guncelle(depo, DURUM, bosDurum, (v) => {
-      harca(v, harcanan);
-      if (v.rotalar.some((x) => anahtar(x) === k)) v.taramalar[k] = tarama;
-    });
+    // Harcanan aramanın sonucu, kayıt başarısız olsa bile sayfaya döner.
+    let yeni = d;
+    try {
+      yeni = await durumYaz((v) => {
+        harca(v, harcanan);
+        if (v.rotalar.some((x) => anahtar(x) === k)) v.taramalar[k] = tarama;
+      });
+    } catch (e) {
+      console.error('Tarama kaydedilemedi:', e.message);
+      harca(yeni, harcanan);
+      tarama.uyari = 'Sonuç kaydedilemedi, sayfa yenilenince görünmez.';
+    }
     await gecmiseEkle(rota, o, kesin).catch((e) => console.error('Geçmiş yazılamadı:', e.message));
     return { rota: k, tarama, kota: kota(yeni), kayitli: false, dur: hata && ['kota', 'anahtar'].includes(hata.tur) ? hata.message : null };
   }
@@ -162,7 +177,7 @@ export function radarKur({ depo, ara, saat = Date.now }) {
     gunlukDenetim(d, 1);
     const sonuc = kesinOku(await ara('round-trip', kesinGovdesi(rota, t, g.gidis), saat() + 145000), g.gidis, t.gece);
     sonuc.zaman = new Date(saat()).toISOString();
-    const yeni = await guncelle(depo, DURUM, bosDurum, (v) => {
+    const yeni = await durumYaz((v) => {
       harca(v, 1);
       const s = v.taramalar[k];
       // Bu arada rota başka ölçütlerle yeniden tarandıysa sonuç o taramaya karıştırılmaz.
@@ -175,7 +190,7 @@ export function radarKur({ depo, ara, saat = Date.now }) {
   async function rotaKaydet(g) {
     const r = rotaDenetle(g);
     const k = anahtar(r);
-    const yeni = await guncelle(depo, DURUM, bosDurum, (v) => {
+    const yeni = await durumYaz((v) => {
       const eski = g.eski ? v.rotalar.findIndex((x) => anahtar(x) === g.eski) : -1;
       if (g.eski && eski < 0) throw new GirdiHatasi('Düzenlenen rota artık listede yok.');
       if (v.rotalar.some((x, i) => i !== eski && anahtar(x) === k)) throw new GirdiHatasi(k + ' zaten listede.');
@@ -189,7 +204,7 @@ export function radarKur({ depo, ara, saat = Date.now }) {
   }
 
   async function rotaSil(g) {
-    const yeni = await guncelle(depo, DURUM, bosDurum, (v) => {
+    const yeni = await durumYaz((v) => {
       rotaBul(v, g.rota);
       v.rotalar = v.rotalar.filter((x) => anahtar(x) !== g.rota);
       delete v.taramalar[g.rota];

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import * as m from '../src/mantik.js';
+import { BlobNotFoundError, BlobPreconditionFailedError } from '@vercel/blob';
+import { blobDepo, guncelle } from '../src/depo.js';
 import { radarKur, ignavArayici, ServisHatasi, GUNLUK_SINIR } from '../src/radar.js';
 import middleware, { oturumVar, _bellegiSifirla } from '../middleware.js';
 
@@ -19,7 +21,7 @@ function sahteDepo() {
   return {
     k,
     async oku(y) { const v = k.get(y); return v ? { veri: JSON.parse(v.m), surum: v.s } : { veri: null, surum: null }; },
-    async yaz(y, veri, surum) { await null; const v = k.get(y); if ((v?.s ?? null) !== surum) return false; k.set(y, { m: JSON.stringify(veri), s: 's' + ++n }); return true; }
+    async yaz(y, veri, surum, zorla) { await null; const v = k.get(y); if (!zorla && (v?.s ?? null) !== surum) return false; k.set(y, { m: JSON.stringify(veri), s: 's' + ++n }); return true; }
   };
 }
 function sahteAra(fiyat = (g) => 50000 - Number(g.slice(8)) * 100) {
@@ -166,4 +168,48 @@ test('giriş kapısı', async () => {
     assert.equal((await ist('https://ucus.bbasaran.net/api/radar')).status, 401);
     assert.equal((await ist('https://ucus.bbasaran.net/', 'bb_oturum=' + iyi)).headers.get('x-middleware-next'), '1');
   } finally { globalThis.fetch = eski; }
+});
+
+// Blob davranışı: get() zayıf etiket verir, ifMatch yalnızca head()'in etiketini kabul eder.
+function sahteBlob({ bozuk = false } = {}) {
+  let v = null, n = 0; const sayi = { ret: 0 };
+  return {
+    sayi,
+    head: async () => { if (!v) throw new BlobNotFoundError(); return { etag: '"e' + n + '"' }; },
+    get: async () => (v ? { stream: new Response(v).body, blob: { etag: 'W/"e' + n + '"' } } : null),
+    put: async (y, m, o) => {
+      if (v && !o.ifMatch && !o.allowOverwrite) throw new Error('This blob already exists');
+      if (o.ifMatch && (bozuk || o.ifMatch !== '"e' + n + '"')) { sayi.ret++; throw new BlobPreconditionFailedError(); }
+      v = m; n++;
+    }
+  };
+}
+
+test('Blob kaydı: ilk yazma, sonraki güncellemeler ve eşzamanlı yazma', async () => {
+  const b = sahteBlob(); const d = blobDepo(b);
+  await guncelle(d, 'x', () => ({ a: 0 }), (v) => { v.a++; });
+  await guncelle(d, 'x', () => ({ a: 0 }), (v) => { v.a++; });
+  assert.equal(b.sayi.ret, 0, 'head etiketi ilk denemede eşleşir');
+  await Promise.all([1, 2, 3].map(() => guncelle(d, 'x', () => ({}), (v) => { v.a++; })));
+  assert.equal((await d.oku('x')).veri.a, 5);
+});
+
+test('Blob kaydı: etiket karşılaştırması bozuksa veri yine yazılır', async () => {
+  const d = blobDepo(sahteBlob({ bozuk: true }));
+  await guncelle(d, 'x', () => ({ a: 0 }), (v) => { v.a++; });
+  await guncelle(d, 'x', () => ({ a: 0 }), (v) => { v.a++; });
+  assert.equal((await d.oku('x')).veri.a, 2);
+});
+
+test('kayıt yazılamazsa tarama sonucu yine döner; eski sayaç bir kez düzeltilir', async () => {
+  const x = kur();
+  await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O });
+  const d = await x.depo.oku('durum.json'); delete d.veri.sayimDuzeltme; await x.depo.yaz('durum.json', d.veri, d.surum);
+  assert.equal((await x.calistir({ islem: 'durum' }))[1].kota.harcanan, 55);
+  await x.calistir({ islem: 'tara', rota: 'IST-HKG', ...O });
+  assert.equal((await x.calistir({ islem: 'durum' }))[1].kota.harcanan, 58);
+  const yaz = x.depo.yaz; x.depo.yaz = async () => { throw new Error('depo kapalı'); };
+  const [k, y] = await x.calistir({ islem: 'tara', rota: 'IST-PEK', ...O });
+  x.depo.yaz = yaz;
+  assert.equal(k, 200); assert.equal(y.tarama.kesin.length, 2); assert.match(y.tarama.uyari, /kaydedilemedi/); assert.equal(y.kota.harcanan, 61);
 });
