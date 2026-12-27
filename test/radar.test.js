@@ -1,0 +1,169 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import * as m from '../src/mantik.js';
+import { radarKur, ignavArayici, ServisHatasi, GUNLUK_SINIR } from '../src/radar.js';
+import middleware, { oturumVar, _bellegiSifirla } from '../middleware.js';
+
+const SIMDI = Date.parse('2026-12-27T18:00:00Z');
+const O = { bas: '2027-01-20', bit: '2027-01-27', gece: 7, yolcu: 1, kabin: 'economy' };
+
+function bacak(kodlar, yollar) {
+  return { duration_minutes: 600, segments: kodlar.map((k, i) => ({ marketing_carrier_code: k, marketing_carrier_name: k === 'TK' ? 'Turkish Airlines' : k, flight_number: '1', arrival_airport: yollar?.[i] || 'XXX', departure_time_local: '2027-01-20T10:00:00', arrival_time_local: '2027-01-20T20:00:00' })) };
+}
+const teklif = (tutar, g, d, status = 'verified', currency = 'TRY') => ({ price: { amount: tutar, currency, status }, price_context: { level: 'high', typical_low: 26611, typical_high: 52722 }, outbound: bacak(g), inbound: bacak(d) });
+
+// Bellekte depo; surum denetimi Blob'daki gibi.
+function sahteDepo() {
+  const k = new Map(); let n = 0;
+  return {
+    k,
+    async oku(y) { const v = k.get(y); return v ? { veri: JSON.parse(v.m), surum: v.s } : { veri: null, surum: null }; },
+    async yaz(y, veri, surum) { await null; const v = k.get(y); if ((v?.s ?? null) !== surum) return false; k.set(y, { m: JSON.stringify(veri), s: 's' + ++n }); return true; }
+  };
+}
+function sahteAra(fiyat = (g) => 50000 - Number(g.slice(8)) * 100) {
+  const cagri = [];
+  const ara = async (uc, g) => {
+    cagri.push([uc, g]);
+    if (uc === 'cheapest-dates') {
+      const dates = [];
+      for (let t = g.departure_date_range.start; t <= g.departure_date_range.end; t = m.gunEkle(t, 1)) dates.push({ departure_date: t, status: 'priced', price: { amount: fiyat(t), currency: 'TRY' } });
+      return { dates };
+    }
+    return { itineraries: [teklif(fiyat(g.departure_date), ['CZ'], ['CZ']), teklif(fiyat(g.departure_date) + 9000, ['TK'], ['TK'])] };
+  };
+  return { ara, cagri };
+}
+const kur = (ek = {}) => { const depo = sahteDepo(); const s = sahteAra(); return { depo, ...s, calistir: radarKur({ depo, ara: s.ara, saat: () => SIMDI, ...ek }) }; };
+
+test('ölçüt denetimi', () => {
+  const d = (x) => () => m.olcutDenetle({ ...O, ...x }, '2026-12-27');
+  assert.deepEqual(d({})(), O);
+  for (const x of [{ bas: '2026-12-26' }, { bit: '2027-01-19' }, { bas: '2027-02-30' }, { bit: '2027-05-01' }, { gece: 0 }, { gece: null }, { gece: 1.5 }, { yolcu: 10 }, { kabin: 'x' }, { bas: '2027-12-01', bit: '2027-12-05' }]) assert.throws(d(x), m.GirdiHatasi, JSON.stringify(x));
+});
+
+test('aralık parçalanır ve arama sayısı doğru', () => {
+  assert.equal(m.aramaSayisi('2027-01-20', '2027-01-27'), 3);
+  assert.equal(m.aramaSayisi('2027-01-20', '2027-01-20'), 2);
+  assert.equal(m.aramaSayisi('2027-01-01', '2027-01-31'), 3);
+  assert.equal(m.aramaSayisi('2027-01-01', '2027-02-01'), 4);
+  assert.deepEqual(m.parcala('2027-01-01', '2027-02-01'), [{ start: '2027-01-01', end: '2027-01-31' }, { start: '2027-02-01', end: '2027-02-01' }]);
+});
+
+test('kesin yanıttan THY ve en ucuz ayrı okunur', () => {
+  const k = m.kesinOku({ itineraries: [teklif(54134, ['CZ'], ['CZ']), teklif(77166, ['TK'], ['TK']), teklif(63517, ['TK'], ['TK']), teklif(100, ['TK'], ['TK'], 'unverified'), teklif(5, ['TK'], ['TK'], 'verified', 'USD')] }, '2027-01-20', 7);
+  assert.equal(k.enUcuz.tutar, 54134); assert.equal(k.thy.tutar, 63517); assert.equal(k.donus, '2027-01-27'); assert.deepEqual(k.thy.olagan, [26611, 52722]);
+});
+
+test('ortak havayolu aktarmalı THY uçuşu sayılır ve işaretlenir', () => {
+  const s = m.secenekOku(teklif(1, ['TK', 'UA'], ['UA', 'TK']));
+  assert.equal(s.thy, true); assert.equal(s.ortak, true); assert.equal(s.gidis.aktarma, 1);
+  assert.equal(m.secenekOku(teklif(1, ['LH', 'TK'], ['TK', 'LH'])).thy, false);
+  assert.equal(m.secenekOku(teklif(1, ['TK'], ['LH'])).thy, false);
+});
+
+test('tarama: 3 arama harcar, sonuç ve sayaç kaydedilir, 24 saat içinde tekrar harcamaz', async () => {
+  const x = kur();
+  const [kod, y] = await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O });
+  assert.equal(kod, 200); assert.equal(y.tarama.durum, 'tamam'); assert.equal(y.tarama.arama, 3); assert.equal(y.kota.harcanan, 43);
+  assert.deepEqual(y.tarama.kesin.map((k) => k.gidis), ['2027-01-27', '2027-01-26']);
+  assert.equal(x.cagri[0][1].max_stops, 0); assert.equal(x.cagri[1][1].airlines_include, undefined); assert.equal(x.cagri[1][1].market, 'TR');
+  const [, z] = await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O });
+  assert.equal(z.kayitli, true); assert.equal(x.cagri.length, 3);
+  await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O, yeniden: true });
+  assert.equal(x.cagri.length, 6);
+  await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O, gece: 8 });
+  assert.equal(x.cagri.length, 9);
+  const [, g] = await x.calistir({ islem: 'gecmis', rota: 'IST-CAN' });
+  assert.equal(g.gecmis.length, 12); assert.deepEqual([...new Set(g.gecmis.map((s) => s.tur))], ['thy', 'diger']);
+});
+
+test('aynı anda biten taramalar birbirini ezmez', async () => {
+  const x = kur();
+  const r = await Promise.all(['CAN', 'HKG', 'PEK', 'ICN', 'NRT', 'BER'].map((v) => x.calistir({ islem: 'tara', rota: 'IST-' + v, ...O })));
+  assert.ok(r.every(([k]) => k === 200));
+  const [, d] = await x.calistir({ islem: 'durum' });
+  assert.equal(Object.keys(d.taramalar).length, 6); assert.equal(d.kota.harcanan, 40 + 18);
+});
+
+test('ilk adım başarısızsa önceki sonuç korunur; ikinci adım başarısızsa kısmi kaydedilir', async () => {
+  const depo = sahteDepo(); const s = sahteAra(); let mod = 'tamam';
+  const ara = async (uc, g) => { if (mod === 'hepsi' || (mod === 'kesin' && uc === 'round-trip')) throw new ServisHatasi(mod === 'hepsi' ? 'gecici' : 'kota', 'x'); return s.ara(uc, g); };
+  const c = radarKur({ depo, ara, saat: () => SIMDI });
+  await c({ islem: 'tara', rota: 'IST-CAN', ...O });
+  mod = 'hepsi';
+  assert.equal((await c({ islem: 'tara', rota: 'IST-CAN', ...O, yeniden: true }))[0], 502);
+  assert.equal((await c({ islem: 'durum' }))[1].taramalar['IST-CAN'].durum, 'tamam');
+  assert.equal((await c({ islem: 'durum' }))[1].kota.harcanan, 43);
+  mod = 'kesin';
+  const [, y] = await c({ islem: 'tara', rota: 'IST-CAN', ...O, yeniden: true });
+  assert.equal(y.tarama.durum, 'kismi'); assert.equal(y.tarama.arama, 1); assert.equal(y.dur, 'x');
+  mod = 'tamam';
+  assert.equal((await c({ islem: 'tara', rota: 'IST-CAN', ...O }))[1].kayitli, false, 'kısmi sonuç taze sayılmaz');
+});
+
+test('tek gün: 1 arama, aralık dışı reddedilir', async () => {
+  const x = kur();
+  assert.equal((await x.calistir({ islem: 'gun', rota: 'IST-CAN', gidis: '2027-01-22' }))[0], 400);
+  await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O });
+  const [k, y] = await x.calistir({ islem: 'gun', rota: 'IST-CAN', gidis: '2027-01-22' });
+  assert.equal(k, 200); assert.equal(y.kota.harcanan, 44); assert.equal(y.tarama.kesin.length, 3);
+  assert.equal((await x.calistir({ islem: 'gun', rota: 'IST-CAN', gidis: '2027-03-22' }))[0], 400);
+});
+
+test('rota ekle, düzenle, sil', async () => {
+  const x = kur(); const r = { kalkis: 'ist', varis: 'bkk', varis_sehir: 'Bangkok', bolge: 'Asya', max_aktarma: '0' };
+  assert.equal((await x.calistir({ islem: 'rota_kaydet', ...r }))[1].rotalar.length, 27);
+  assert.equal((await x.calistir({ islem: 'rota_kaydet', ...r }))[0], 400);
+  const [, d] = await x.calistir({ islem: 'rota_kaydet', ...r, eski: 'IST-BKK', max_aktarma: '' });
+  assert.equal(d.rotalar.length, 27); assert.equal(d.rotalar.at(-1).max_aktarma, null);
+  assert.equal((await x.calistir({ islem: 'rota_sil', rota: 'IST-BKK' }))[1].rotalar.length, 26);
+  assert.equal((await x.calistir({ islem: 'rota_sil', rota: 'IST-BKK' }))[0], 400);
+  assert.equal((await x.calistir({ islem: 'rota_kaydet', ...r, varis: 'B1' }))[0], 400);
+  assert.equal((await x.calistir({ islem: 'constructor' }))[0], 400);
+  assert.equal((await x.calistir(null))[0], 400);
+});
+
+test('günlük emniyet sınırı', async () => {
+  const x = kur();
+  await x.calistir({ islem: 'rota_sil', rota: 'IST-HAV' });
+  const d = await x.depo.oku('durum.json'); d.veri.gunluk = { gun: '2026-12-27', adet: GUNLUK_SINIR - 2 }; await x.depo.yaz('durum.json', d.veri, d.surum);
+  const [k, y] = await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O });
+  assert.equal(k, 502); assert.equal(y.tur, 'kota'); assert.equal(x.cagri.length, 0);
+});
+
+test('uçuş servisi: geçici hata yeniden denenir, kota ve anahtar hatası denenmez, anahtar sızmaz', async () => {
+  process.env.IGNAV_KEY = 'gizli-anahtar';
+  const yanit = (s, j) => new Response(JSON.stringify(j), { status: s });
+  let n = 0;
+  assert.deepEqual(await ignavArayici(async () => (++n < 3 ? yanit(424, { error: { code: 'unable_to_complete_request' } }) : yanit(200, { a: 1 })), 1)('x', {}, Date.now() + 9e4), { a: 1 });
+  for (const [s, tur] of [[402, 'kota'], [429, 'kota'], [401, 'anahtar'], [400, 'kalici']]) {
+    n = 0;
+    await assert.rejects(ignavArayici(async () => { n++; return yanit(s, { error: { code: 'k', message: 'm' } }); }, 1)('x', {}, Date.now() + 9e4), (e) => e.tur === tur && !e.message.includes('gizli'));
+    assert.equal(n, 1);
+  }
+  delete process.env.IGNAV_KEY;
+  await assert.rejects(ignavArayici()('x', {}, Date.now() + 9e4), (e) => e.tur === 'anahtar');
+});
+
+test('giriş kapısı', async () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const eski = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ anahtar: publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }));
+  try {
+    _bellegiSifirla();
+    const uret = (v) => { const g = Buffer.from(JSON.stringify(v)).toString('base64url'); return g + '.' + crypto.sign(null, Buffer.from(g), privateKey).toString('base64url'); };
+    const iyi = uret({ t: 'oturum', b: Date.now() + 1e6 });
+    assert.equal(await oturumVar('a=1; bb_oturum=' + iyi), true);
+    assert.equal(await oturumVar('bb_oturum=' + uret({ t: 'bekleyen', b: Date.now() + 1e6 })), false);
+    assert.equal(await oturumVar('bb_oturum=' + uret({ t: 'oturum', b: Date.now() - 1 })), false);
+    assert.equal(await oturumVar('bb_oturum=' + iyi.slice(0, -4) + 'AAAA'), false);
+    assert.equal(await oturumVar(''), false);
+    const ist = (u, c) => middleware(new Request(u, { headers: c ? { cookie: c } : {} }));
+    const a = await ist('https://ucus.bbasaran.net/');
+    assert.equal(a.status, 302); assert.equal(a.headers.get('location'), 'https://panel.bbasaran.net/giris?geri=' + encodeURIComponent('https://ucus.bbasaran.net/'));
+    assert.equal((await ist('https://ucus.bbasaran.net/api/radar')).status, 401);
+    assert.equal((await ist('https://ucus.bbasaran.net/', 'bb_oturum=' + iyi)).headers.get('x-middleware-next'), '1');
+  } finally { globalThis.fetch = eski; }
+});
