@@ -434,7 +434,8 @@ function pencere(r) {
   $('#rBolge').value = r?.bolge || (D.sekme === 'Tümü' ? '' : D.sekme);
   $('#rAktarma').value = r ? String(r.max_aktarma ?? '') : '0';
   $('#rotaHata').textContent = '';
-  const s = $('#rotaSil'); s.hidden = !r; s.textContent = 'Rotayı sil'; delete s.dataset.emin; s.title = 'Bütün dönemlerden de çıkar';
+  const s = $('#rotaSil'); s.hidden = !r; s.textContent = aktifDonem() ? 'Her yerden sil' : 'Rotayı sil'; delete s.dataset.emin;
+  $('#rotaCikar').hidden = !r || !aktifDonem();
   $('#rotaPencere').showModal();
   (r ? $('#rAktarma') : $('#rVaris')).focus();
 }
@@ -443,8 +444,8 @@ async function rotaIslem(govde, sekme) {
   try {
     const s = await sor(govde);
     kayitAl(s);
-    if (sekme && D.sekme !== 'Tümü') D.sekme = sekme;
-    $('#rotaPencere').close(); ciz();
+    if (sekme && D.sekme !== 'Tümü') D.sekme = s.bolge || sekme;
+    $('#rotaPencere').close(); mesaj(s.bilgi || '', s.bilgi ? 'iyi' : ''); ciz();
   } catch (e) { $('#rotaHata').textContent = e.message; }
   d.forEach((b) => { b.disabled = false; });
 }
@@ -544,6 +545,7 @@ $('#rotaForm').addEventListener('submit', (e) => {
   const bolge = $('#rBolge').value.trim();
   rotaIslem({ islem: 'rota_kaydet', eski: D.duzenlenen, donem: aktifDonem()?.id, kalkis: $('#rKalkis').value, kalkis_sehir: $('#rKalkisSehir').value, varis: $('#rVaris').value, varis_sehir: $('#rVarisSehir').value, bolge, max_aktarma: $('#rAktarma').value }, bolge);
 });
+$('#rotaCikar').addEventListener('click', () => rotaIslem({ islem: 'donem_rota_cikar', donem: aktifDonem().id, rota: D.duzenlenen }));
 $('#rotaSil').addEventListener('click', (e) => {
   const b = e.currentTarget;
   if (!b.dataset.emin) { b.dataset.emin = '1'; b.textContent = 'Silinsin mi? Bir daha basın'; return; }

@@ -255,6 +255,20 @@ test('rota değişikliği dönemlere yansır', async () => {
   assert.equal((await oc()).length, 9);
 });
 
+test('kayıtlı rota başka bir döneme eklenir, dönemden çıkarılınca silinmez', async () => {
+  const x = kur(); const r = { kalkis: 'IST', varis: 'DOH', varis_sehir: 'Doha', bolge: 'Orta Doğu', max_aktarma: '0' };
+  await x.calistir({ islem: 'rota_kaydet', ...r });
+  const [k, y] = await x.calistir({ islem: 'rota_kaydet', ...r, bolge: 'Asya', max_aktarma: '1', donem: 'ocak-2027' });
+  assert.equal(k, 200); assert.equal(y.rotalar.length, 27); assert.ok(y.donemler[0].rotalar.includes('IST-DOH'));
+  assert.equal(y.rotalar.at(-1).max_aktarma, 0); assert.equal(y.bolge, 'Orta Doğu'); assert.match(y.bilgi, /Doha.*eklendi.*değişmedi/);
+  const [k2, h] = await x.calistir({ islem: 'rota_kaydet', ...r, donem: 'ocak-2027' });
+  assert.equal(k2, 400); assert.match(h.hata, /bu dönemde zaten var/);
+  assert.match((await x.calistir({ islem: 'rota_kaydet', ...r }))[1].hata, /zaten listede, Orta Doğu/);
+  const [, c] = await x.calistir({ islem: 'donem_rota_cikar', donem: 'ocak-2027', rota: 'IST-DOH' });
+  assert.ok(!c.donemler[0].rotalar.includes('IST-DOH')); assert.equal(c.rotalar.length, 27);
+  assert.equal((await x.calistir({ islem: 'donem_rota_cikar', donem: 'ocak-2027', rota: 'IST-DOH' }))[0], 400);
+});
+
 test('önceki sürümün kaydı taşınır; geçmiş ve fazla sonuçlar atılır', async () => {
   const x = kur();
   const t = (o) => ({ ...O, max_aktarma: 0, zaman: '2026-12-27T17:00:00.000Z', durum: 'tamam', takvim: [], kesin: [], arama: 3, ...o });

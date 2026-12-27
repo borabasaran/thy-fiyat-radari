@@ -214,10 +214,23 @@ export function radarKur({ depo, ara, saat = Date.now }) {
   async function rotaKaydet(g) {
     const r = rotaDenetle(g);
     const k = anahtar(r);
+    let bilgi = null;
+    let bolge = r.bolge;
     const yeni = await durumYaz((v) => {
       const eski = g.eski ? v.rotalar.findIndex((x) => anahtar(x) === g.eski) : -1;
       if (g.eski && eski < 0) throw new GirdiHatasi('Düzenlenen rota artık listede yok.');
-      if (v.rotalar.some((x, i) => i !== eski && anahtar(x) === k)) throw new GirdiHatasi(k + ' zaten listede.');
+      const dn = eski < 0 && g.donem ? v.donemler.find((x) => x.id === g.donem) : null;
+      const varOlan = v.rotalar.find((x, i) => i !== eski && anahtar(x) === k);
+      if (varOlan) {
+        const ad = varOlan.varis_sehir + ' (' + k + ')';
+        if (!dn) throw new GirdiHatasi(ad + ' zaten listede, ' + varOlan.bolge + ' bölgesinde.');
+        if (dn.rotalar.includes(k)) throw new GirdiHatasi(ad + ' bu dönemde zaten var, ' + varOlan.bolge + ' bölgesinde.');
+        // Rota kayıtlı ama bu dönemde değil: kayıtlı hâliyle döneme eklenir, ayarı değişmez.
+        dn.rotalar.push(k);
+        bolge = varOlan.bolge;
+        bilgi = ad + ' döneme eklendi.' + ((varOlan.max_aktarma ?? null) !== r.max_aktarma ? ' Rota zaten kayıtlı olduğu için aktarma ayarı değişmedi.' : '');
+        return;
+      }
       if (eski < 0) v.rotalar.push(r);
       else {
         v.rotalar[eski] = r;
@@ -227,8 +240,18 @@ export function radarKur({ depo, ara, saat = Date.now }) {
         }
       }
       // Bir dönem açıkken eklenen rota o döneme de girer.
-      const dn = eski < 0 && g.donem ? v.donemler.find((x) => x.id === g.donem) : null;
       if (dn) dn.rotalar.push(k);
+    });
+    return { ...gorunum(yeni, saat()), bilgi, bolge };
+  }
+
+  // Rotayı silmeden yalnızca bir dönemden çıkarır.
+  async function donemdenCikar(g) {
+    const yeni = await durumYaz((v) => {
+      const dn = v.donemler.find((x) => x.id === g.donem);
+      if (!dn) throw new GirdiHatasi('Bu dönem artık yok.');
+      if (!dn.rotalar.includes(g.rota)) throw new GirdiHatasi('Bu rota dönemde zaten yok.');
+      dn.rotalar = dn.rotalar.filter((y) => y !== g.rota);
     });
     return gorunum(yeni, saat());
   }
@@ -274,7 +297,7 @@ export function radarKur({ depo, ara, saat = Date.now }) {
     return { rota: g.rota, gecmis: (await depo.oku(gecmisYolu(g.rota))).veri ?? [] };
   }
 
-  const islemler = { durum: async () => gorunum(await durumOku(), saat()), tara, gun, rota_kaydet: rotaKaydet, rota_sil: rotaSil, donem_kaydet: donemKaydet, donem_sil: donemSil, gecmis };
+  const islemler = { durum: async () => gorunum(await durumOku(), saat()), tara, gun, rota_kaydet: rotaKaydet, rota_sil: rotaSil, donem_kaydet: donemKaydet, donem_sil: donemSil, donem_rota_cikar: donemdenCikar, gecmis };
 
   // Dönen: [HTTP kodu, gövde]
   return async function calistir(g) {
