@@ -1,22 +1,22 @@
 {
-  "guncellemeZamani": "2026-12-27T16:43:59+00:00",
+  "guncellemeZamani": "2026-12-27T16:47:58+00:00",
   "kaynak": "Ignav (Turkish Airlines filtreli)",
   "kota": {
-    "kullanilan": 4,
+    "kullanilan": 40,
     "ucretsiz": 1000,
-    "kalan": 996
+    "kalan": 960
   },
   "sorgulananBolge": "Asya",
   "bolgeGuncellemeZamanlari": {
-    "Asya": "2026-12-27T16:43:16+00:00",
+    "Asya": "2026-12-27T16:47:18+00:00",
     "Amerika": "2026-08-21T11:08:08+00:00",
     "Avrupa": "2026-08-01T17:17:44+00:00"
   },
   "hucreSayisi": 187,
-  "basariSayisi": 88,
-  "fiyatBulunamadiSayisi": 49,
-  "hataSayisi": 50,
-  "yeniHucreSayisi": 4,
+  "basariSayisi": 119,
+  "fiyatBulunamadiSayisi": 48,
+  "hataSayisi": 20,
+  "yeniHucreSayisi": 36,
   "yeniHataSayisi": 0,
   "sonuclar": [
     {
@@ -979,13 +979,14 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-27T16:43:16+00:00",
+      "sorguZamani": "2026-12-27T16:46:35+00:00",
       "donusTarihi": "2027-01-27",
       "tutar": 63517.0,
       "paraBirimi": "TRY",
       "adayFiyatSayisi": 4,
       "durum": "ok",
-      "aktarma": 0
+      "aktarma": 0,
+      "oncekiTutar": 63517.0
     },
     {
       "rota": "İstanbul (IST) → Guangzhou (CAN)",
@@ -997,13 +998,14 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-27T16:43:16+00:00",
+      "sorguZamani": "2026-12-27T16:46:35+00:00",
       "donusTarihi": "2027-01-29",
       "tutar": 67638.0,
       "paraBirimi": "TRY",
       "adayFiyatSayisi": 4,
       "durum": "ok",
-      "aktarma": 0
+      "aktarma": 0,
+      "oncekiTutar": 67638.0
     },
     {
       "rota": "İstanbul (IST) → Guangzhou (CAN)",
@@ -1015,13 +1017,14 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-27T16:43:16+00:00",
+      "sorguZamani": "2026-12-27T16:46:35+00:00",
       "donusTarihi": "2027-01-31",
       "tutar": 53473.0,
       "paraBirimi": "TRY",
       "adayFiyatSayisi": 4,
       "durum": "ok",
-      "aktarma": 0
+      "aktarma": 0,
+      "oncekiTutar": 53473.0
     },
     {
       "rota": "İstanbul (IST) → Guangzhou (CAN)",
@@ -1033,11 +1036,30 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-27T16:43:16+00:00",
+      "sorguZamani": "2026-12-27T16:46:35+00:00",
       "donusTarihi": "2027-02-02",
       "tutar": 62744.0,
       "paraBirimi": "TRY",
       "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0,
+      "oncekiTutar": 62744.0
+    },
+    {
+      "rota": "İstanbul (IST) → Hong Kong (HKG)",
+      "rotaAnahtari": "IST-HKG",
+      "kalkis": "IST",
+      "kalkisSehir": "İstanbul",
+      "varis": "HKG",
+      "varisSehir": "Hong Kong",
+      "bolge": "Asya",
+      "seyahatTipi": "R",
+      "gidisTarihi": "2027-01-20",
+      "sorguZamani": "2026-12-27T16:46:05+00:00",
+      "donusTarihi": "2027-01-27",
+      "tutar": 50060.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
       "durum": "ok",
       "aktarma": 0
     },
@@ -1050,28 +1072,14 @@
       "varisSehir": "Hong Kong",
       "bolge": "Asya",
       "seyahatTipi": "R",
-      "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-26T23:17:09+00:00",
-      "donusTarihi": "2027-01-27",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
-    },
-    {
-      "rota": "İstanbul (IST) → Hong Kong (HKG)",
-      "rotaAnahtari": "IST-HKG",
-      "kalkis": "IST",
-      "kalkisSehir": "İstanbul",
-      "varis": "HKG",
-      "varisSehir": "Hong Kong",
-      "bolge": "Asya",
-      "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-26T23:17:09+00:00",
+      "sorguZamani": "2026-12-27T16:46:05+00:00",
       "donusTarihi": "2027-01-29",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: AttributeError: 'NoneType' object has no attribute 'text'"
+      "tutar": 52019.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Hong Kong (HKG)",
@@ -1083,11 +1091,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-26T23:17:09+00:00",
+      "sorguZamani": "2026-12-27T16:46:05+00:00",
       "donusTarihi": "2027-01-31",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: AttributeError: 'NoneType' object has no attribute 'text'"
+      "tutar": 59074.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Hong Kong (HKG)",
@@ -1099,11 +1109,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-26T23:17:09+00:00",
+      "sorguZamani": "2026-12-27T16:46:05+00:00",
       "donusTarihi": "2027-02-02",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 66647.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Tokyo (Haneda) (HND)",
@@ -1115,11 +1127,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-26T23:17:30+00:00",
+      "sorguZamani": "2026-12-27T16:46:47+00:00",
       "donusTarihi": "2027-01-27",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 61472.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Tokyo (Haneda) (HND)",
@@ -1131,11 +1145,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-26T23:17:30+00:00",
+      "sorguZamani": "2026-12-27T16:46:47+00:00",
       "donusTarihi": "2027-01-29",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 117409.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Tokyo (Haneda) (HND)",
@@ -1147,11 +1163,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-26T23:17:30+00:00",
+      "sorguZamani": "2026-12-27T16:46:47+00:00",
       "donusTarihi": "2027-01-31",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: AttributeError: 'NoneType' object has no attribute 'text'"
+      "tutar": 118182.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Tokyo (Haneda) (HND)",
@@ -1163,11 +1181,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-26T23:17:30+00:00",
+      "sorguZamani": "2026-12-27T16:46:47+00:00",
       "donusTarihi": "2027-02-02",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 84032.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Seul (ICN)",
@@ -1179,11 +1199,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-26T23:17:51+00:00",
+      "sorguZamani": "2026-12-27T16:47:12+00:00",
       "donusTarihi": "2027-01-27",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 40316.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Seul (ICN)",
@@ -1195,8 +1217,27 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-26T23:17:51+00:00",
+      "sorguZamani": "2026-12-27T16:47:12+00:00",
       "donusTarihi": "2027-01-29",
+      "tutar": 50617.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0,
+      "oncekiTutar": 50617.0
+    },
+    {
+      "rota": "İstanbul (IST) → Seul (ICN)",
+      "rotaAnahtari": "IST-ICN",
+      "kalkis": "IST",
+      "kalkisSehir": "İstanbul",
+      "varis": "ICN",
+      "varisSehir": "Seul",
+      "bolge": "Asya",
+      "seyahatTipi": "R",
+      "gidisTarihi": "2027-01-24",
+      "sorguZamani": "2026-12-27T16:47:12+00:00",
+      "donusTarihi": "2027-01-31",
       "tutar": 50617.0,
       "paraBirimi": "TRY",
       "adayFiyatSayisi": 2,
@@ -1212,28 +1253,14 @@
       "varisSehir": "Seul",
       "bolge": "Asya",
       "seyahatTipi": "R",
-      "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-26T23:17:51+00:00",
-      "donusTarihi": "2027-01-31",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: AttributeError: 'NoneType' object has no attribute 'text'"
-    },
-    {
-      "rota": "İstanbul (IST) → Seul (ICN)",
-      "rotaAnahtari": "IST-ICN",
-      "kalkis": "IST",
-      "kalkisSehir": "İstanbul",
-      "varis": "ICN",
-      "varisSehir": "Seul",
-      "bolge": "Asya",
-      "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-26T23:17:51+00:00",
+      "sorguZamani": "2026-12-27T16:47:12+00:00",
       "donusTarihi": "2027-02-02",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 45467.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Osaka (KIX)",
@@ -1245,11 +1272,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-26T23:17:48+00:00",
+      "sorguZamani": "2026-12-27T16:46:49+00:00",
       "donusTarihi": "2027-01-27",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 71887.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Osaka (KIX)",
@@ -1261,11 +1290,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-26T23:17:48+00:00",
+      "sorguZamani": "2026-12-27T16:46:49+00:00",
       "donusTarihi": "2027-01-29",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 89811.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Osaka (KIX)",
@@ -1277,11 +1308,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-26T23:17:48+00:00",
+      "sorguZamani": "2026-12-27T16:46:49+00:00",
       "donusTarihi": "2027-01-31",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 95734.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Osaka (KIX)",
@@ -1293,11 +1326,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-26T23:17:48+00:00",
+      "sorguZamani": "2026-12-27T16:46:49+00:00",
       "donusTarihi": "2027-02-02",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 71887.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Tokyo (Narita) (NRT)",
@@ -1309,11 +1344,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-26T23:17:28+00:00",
+      "sorguZamani": "2026-12-27T16:46:41+00:00",
       "donusTarihi": "2027-01-27",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: AttributeError: 'NoneType' object has no attribute 'text'"
+      "tutar": 56389.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Tokyo (Narita) (NRT)",
@@ -1325,11 +1362,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-26T23:17:28+00:00",
+      "sorguZamani": "2026-12-27T16:46:41+00:00",
       "donusTarihi": "2027-01-29",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 78073.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Tokyo (Narita) (NRT)",
@@ -1341,11 +1380,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-26T23:17:28+00:00",
+      "sorguZamani": "2026-12-27T16:46:41+00:00",
       "donusTarihi": "2027-01-31",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 73952.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Tokyo (Narita) (NRT)",
@@ -1357,11 +1398,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-26T23:17:28+00:00",
+      "sorguZamani": "2026-12-27T16:46:41+00:00",
       "donusTarihi": "2027-02-02",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 48920.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Pekin (PEK)",
@@ -1373,11 +1416,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-26T23:17:03+00:00",
+      "sorguZamani": "2026-12-27T16:46:07+00:00",
       "donusTarihi": "2027-01-27",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: AttributeError: 'NoneType' object has no attribute 'text'"
+      "tutar": 36991.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 6,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Pekin (PEK)",
@@ -1389,11 +1434,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-26T23:17:03+00:00",
+      "sorguZamani": "2026-12-27T16:46:07+00:00",
       "donusTarihi": "2027-01-29",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: AttributeError: 'NoneType' object has no attribute 'text'"
+      "tutar": 36991.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Pekin (PEK)",
@@ -1405,11 +1452,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-26T23:17:03+00:00",
+      "sorguZamani": "2026-12-27T16:46:07+00:00",
       "donusTarihi": "2027-01-31",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 52444.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 6,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Pekin (PEK)",
@@ -1421,11 +1470,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-26T23:17:03+00:00",
+      "sorguZamani": "2026-12-27T16:46:07+00:00",
       "donusTarihi": "2027-02-02",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 58109.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Şanghay (PVG)",
@@ -1437,11 +1488,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-26T23:17:01+00:00",
+      "sorguZamani": "2026-12-27T16:46:06+00:00",
       "donusTarihi": "2027-01-27",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 43172.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Şanghay (PVG)",
@@ -1453,11 +1506,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-26T23:17:01+00:00",
+      "sorguZamani": "2026-12-27T16:46:06+00:00",
       "donusTarihi": "2027-01-29",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 62744.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Şanghay (PVG)",
@@ -1469,11 +1524,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-26T23:17:01+00:00",
+      "sorguZamani": "2026-12-27T16:46:06+00:00",
       "donusTarihi": "2027-01-31",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 62744.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Şanghay (PVG)",
@@ -1485,11 +1542,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-26T23:17:01+00:00",
+      "sorguZamani": "2026-12-27T16:46:06+00:00",
       "donusTarihi": "2027-02-02",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 87468.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Ho Chi Minh City (SGN)",
@@ -1501,11 +1560,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-26T23:17:53+00:00",
+      "sorguZamani": "2026-12-27T16:47:18+00:00",
       "donusTarihi": "2027-01-27",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: AttributeError: 'NoneType' object has no attribute 'text'"
+      "tutar": 76372.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Ho Chi Minh City (SGN)",
@@ -1517,10 +1578,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-26T23:17:53+00:00",
+      "sorguZamani": "2026-12-27T16:47:18+00:00",
       "donusTarihi": "2027-01-29",
-      "durum": "fiyat-bulunamadi",
-      "detay": "no flights found; received error"
+      "tutar": 113921.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 1,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Ho Chi Minh City (SGN)",
@@ -1532,11 +1596,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-26T23:17:53+00:00",
+      "sorguZamani": "2026-12-27T16:47:18+00:00",
       "donusTarihi": "2027-01-31",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 73488.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Ho Chi Minh City (SGN)",
@@ -1548,11 +1614,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-26T23:17:53+00:00",
+      "sorguZamani": "2026-12-27T16:47:18+00:00",
       "donusTarihi": "2027-02-02",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 88940.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 2,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Amsterdam (AMS)",
