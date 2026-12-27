@@ -7,8 +7,8 @@ const GUN = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const DUZEY = { low: 'olağanın altında', typical: 'olağan', high: 'olağanın üstünde' };
 
 const D = {
-  rotalar: [], sonuclar: {}, donemler: [], kota: null, sekme: 'Tümü', olcu: 'thy', acik: null, secili: {},
-  // '' serbest arama, 'karsilastir' tablo, diğerleri dönem kimliği
+  rotalar: [], sonuclar: {}, yillar: {}, donemler: [], yilSecim: new Set(), yilDetay: {}, yilAcik: null, kota: null, sekme: 'Tümü', olcu: 'thy', acik: null, secili: {},
+  // '' serbest arama, 'karsilastir' tablo, 'yil' yıl görünümü, diğerleri dönem kimliği
   gorunum: '', suren: new Map(), hatalar: {}, is: null, gecmis: {}, eskiGecmis: null, duzenlenen: null, donemDuzen: null
 };
 
@@ -20,6 +20,11 @@ const utc = (t) => new Date(t + 'T00:00:00Z');
 const gunEkle = (t, n) => new Date(utc(t).getTime() + n * 86400000).toISOString().slice(0, 10);
 const olcutAnahtari = (r, o) => [o.bas, o.bit, o.gece, o.yolcu, o.kabin, r.max_aktarma ?? '-'].join('|');
 const isAnahtari = (r, o) => anahtar(r) + '/' + olcutAnahtari(r, o);
+const yilOlcutu = () => { const f = formOlcutu(); return { gece: f.gece, yolcu: f.yolcu, kabin: f.kabin }; };
+const yilAnahtari = (r, o) => [o.gece, o.yolcu, o.kabin, r.max_aktarma ?? '-'].join('|');
+const yilIs = (r, o) => 'yil/' + anahtar(r) + '/' + yilAnahtari(r, o);
+const YIL_ARAMA = 11;
+const YIL_TAZE_MS = 7 * 86400000;
 const farkGun = (a, b) => Math.round((utc(b) - utc(a)) / 86400000);
 const kisa = (t) => { const d = utc(t); return d.getUTCDate() + ' ' + AY[d.getUTCMonth()]; };
 const gunlu = (t) => kisa(t) + ' ' + GUN[utc(t).getUTCDay()];
@@ -109,6 +114,10 @@ const gorunenler = () => kapsam().filter((r) => D.sekme === 'Tümü' || r.bolge 
 
 // Görünümdeki aramalar: [{ r, o }]. Karşılaştırmada bütün geçerli dönemler, aynı arama bir kez.
 function aramalar() {
+  if (D.gorunum === 'yil') {
+    const o = yilOlcutu();
+    return yilHatasi(o) ? [] : D.rotalar.filter((r) => D.yilSecim.has(anahtar(r))).map((r) => ({ r, o, yil: true }));
+  }
   if (D.gorunum !== 'karsilastir') { const o = olcut(); return olcutHatasi(o) ? [] : gorunenler().map((r) => ({ r, o })); }
   const m = new Map();
   for (const d of D.donemler) {
@@ -117,7 +126,10 @@ function aramalar() {
   }
   return [...m.values()];
 }
-const toplamArama = (l) => l.reduce((n, x) => n + rotaArama(x.o), 0);
+const toplamArama = (l) => l.reduce((n, x) => n + (x.yil ? YIL_ARAMA : rotaArama(x.o)), 0);
+const yilHatasi = (o) => (!Number.isInteger(o.gece) || o.gece < 1 || o.gece > 30 ? 'Yıl görünümünde gece sayısı 1 ile 30 arasında olmalı.' : null);
+const yilOzeti = (r, o) => D.yillar[anahtar(r)]?.[yilAnahtari(r, o)];
+const guncelMi = (x) => { if (!x.yil) return taze(x.r, x.o); const y = yilOzeti(x.r, x.o); return !!y && y.durum !== 'kismi' && Date.now() - Date.parse(y.zaman) < YIL_TAZE_MS; };
 
 // ---------- çizim ----------
 const KABIN_ADI = Object.fromEntries([...$('#kabin').options].map((x) => [x.value, x.text]));
@@ -127,6 +139,7 @@ function donemlerCiz() {
   const dugme = (g, ad, alt, sinif) => '<button type="button" data-gorunum="' + kac(g) + '"' + (sinif ? ' class="' + sinif + '"' : ' aria-current="' + (D.gorunum === g) + '"') + '>' + kac(ad) + (alt ? '<small>' + alt + '</small>' : '') + '</button>';
   $('#donemler').innerHTML = dugme('', 'Serbest arama', 'tarihi siz girin') +
     D.donemler.map((d) => dugme(d.id, d.ad, d.bit < bugun() ? 'tarihi geçti' : aralikYaz(d))).join('') +
+    dugme('yil', 'Yıl görünümü', 'en ucuz aylar') +
     (D.donemler.length ? dugme('karsilastir', 'Karşılaştır', D.donemler.length + ' dönem') : '') + dugme('+', 'Dönem ekle', '', 'ekle');
 }
 
@@ -140,18 +153,21 @@ function donemOzetCiz(d, o, hata) {
 
 function ciz() {
   const kars = D.gorunum === 'karsilastir';
+  const yil = D.gorunum === 'yil';
   const dn = aktifDonem();
   const o = olcut();
-  const hata = kars ? null : olcutHatasi(o);
+  const hata = kars ? null : yil ? yilHatasi(yilOlcutu()) : olcutHatasi(o);
   donemlerCiz();
   donemOzetCiz(dn, o, hata);
   $('#olcut').hidden = kars || !!dn;
-  $('#sekmeler').hidden = kars;
-  $('#rotaEkle').hidden = kars;
+  $('#olcut').classList.toggle('yil', yil);
+  $('#sekmeler').hidden = kars || yil;
+  $('#rotaEkle').hidden = kars || yil;
+  $('.secici').hidden = yil;
   const nt = $('#olcutNot');
   nt.className = 'not' + (hata ? ' kotu' : '');
   nt.hidden = !!dn && !hata;
-  nt.textContent = kars ? 'Bir kutuya basarak o dönemin ayrıntısını açabilirsiniz.'
+  nt.textContent = yil && !hata ? 'Önünüzdeki 11 ayda, her gün gidiş için en düşük fiyat. Şehir başına ' + YIL_ARAMA + ' arama harcar.' : kars ? 'Bir kutuya basarak o dönemin ayrıntısını açabilirsiniz.'
     : hata ? (dn && dn.bit < bugun() ? 'Bu dönemin tarihleri geçti. Düzenleyip yeni tarih girebilir ya da silebilirsiniz.' : hata)
       : gunlu(o.bas) + ' ile ' + gunlu(o.bit) + ' arasında gidiş, ' + o.gece + ' gece. Rota başına en çok ' + rotaArama(o) + ' arama harcar.';
 
@@ -169,11 +185,11 @@ function ciz() {
   $('#bolgeler').innerHTML = [...new Set([...D.rotalar.map((r) => r.bolge), 'Avrupa', 'Asya', 'Amerika', 'Afrika', 'Orta Doğu', 'Yurt içi'])].map((b) => '<option value="' + kac(b) + '">').join('');
 
   const l = aramalar();
-  const eksik = l.filter((x) => !taze(x.r, x.o));
-  const ad = kars ? 'Bütün dönemleri tara' : D.sekme !== 'Tümü' ? D.sekme + ' rotalarını tara' : dn ? 'Dönemi tara' : 'Bütün rotaları tara';
+  const eksik = l.filter((x) => !guncelMi(x));
+  const ad = yil ? (l.length ? 'Seçili ' + l.length + ' şehri tara' : 'Şehir seçin') : kars ? 'Bütün dönemleri tara' : D.sekme !== 'Tümü' ? D.sekme + ' rotalarını tara' : dn ? 'Dönemi tara' : 'Bütün rotaları tara';
   const tb = $('#tara');
   if (l.length && !eksik.length) tb.textContent = 'Hepsi güncel, arama gerekmiyor';
-  else tb.textContent = (eksik.length < l.length ? 'Kalan ' + eksik.length + (kars ? ' aramayı tamamla' : ' rotayı tara') : ad) + (eksik.length ? ', ' + toplamArama(eksik) + ' arama' : '');
+  else tb.textContent = (eksik.length < l.length ? 'Kalan ' + eksik.length + (yil ? ' şehri tara' : kars ? ' aramayı tamamla' : ' rotayı tara') : ad) + (eksik.length ? ', ' + toplamArama(eksik) + ' arama' : '');
   tb.disabled = !!D.is || !eksik.length;
   const yb = $('#yeniden');
   yb.hidden = !!D.is || !l.length || eksik.length === l.length;
@@ -183,12 +199,18 @@ function ciz() {
   for (const b of document.querySelectorAll('.secici button')) b.setAttribute('aria-pressed', b.dataset.olcu === D.olcu);
 
   $('#karsilastir').hidden = !kars;
-  $('#liste').hidden = kars;
+  $('#liste').hidden = kars || yil;
+  $('#yil').hidden = $('#yilSehir').hidden = !yil;
+  // Gizlenen görünümün içeriği kalmasın; takvim ve tablolar aynı adları kullanır.
+  if (!yil) $('#yil').innerHTML = '';
+  if (!kars) $('#karsilastir').innerHTML = '';
+  if (kars || yil) $('#liste').innerHTML = '';
   const odak = document.activeElement?.dataset?.odak;
-  if (kars) {
-    const x = $('.kars-kap')?.scrollLeft;
+  if (yil) yilCiz(hata);
+  else if (kars) {
+    const x = $('#karsilastir .kars-kap')?.scrollLeft;
     $('#karsilastir').innerHTML = karsilastirCiz();
-    if (x) $('.kars-kap').scrollLeft = x;
+    if (x) $('#karsilastir .kars-kap').scrollLeft = x;
   } else {
     const fiyat = (r) => enIyi(goster(r, o, dn), D.olcu)?.s.tutar ?? Infinity;
     const sirali = gorunenler().map((r) => [r, fiyat(r)]).sort((a, b) => (a[1] === b[1] ? 0 : a[1] - b[1])).map((x) => x[0]);
@@ -198,6 +220,93 @@ function ciz() {
     if (kaydir && $('.takvim-kap')) $('.takvim-kap').scrollLeft = kaydir;
   }
   if (odak) document.querySelector('[data-odak="' + CSS.escape(odak) + '"]')?.focus({ preventScroll: true });
+}
+
+// ---------- yıl görünümü ----------
+const ayAdi = (a) => AY[Number(a.slice(5)) - 1];
+const UZUN_AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const uzunAy = (a) => UZUN_AY[Number(a.slice(5)) - 1] + ' ' + a.slice(0, 4);
+
+// Bugünden sonraki aylar ve en ucuz üçü.
+function ayBilgisi(y) {
+  const aylar = (y?.aylar || []).filter((x) => x[0] >= bugun().slice(0, 7));
+  const sirali = aylar.filter((x) => x[1] !== null).map((x) => x[1]).sort((a, b) => a - b);
+  return { aylar, esik: sirali[Math.min(2, sirali.length - 1)] ?? -1, enAz: sirali[0] ?? Infinity };
+}
+
+function yilCiz(hata) {
+  const o = yilOlcutu();
+  const secili = D.rotalar.filter((r) => D.yilSecim.has(anahtar(r)));
+  $('#yilSehir summary').innerHTML = 'Şehirler <span>' + (secili.length ? secili.slice(0, 4).map((r) => kac(r.varis_sehir)).join(', ') + (secili.length > 4 ? ' ve ' + (secili.length - 4) + ' şehir daha' : '') : 'henüz seçilmedi') + '</span>';
+  const imza = D.rotalar.map((r) => anahtar(r) + r.bolge + r.varis_sehir).join() + '#' + [...D.yilSecim].join();
+  const kutu = $('#yilSehir>div');
+  if (kutu.dataset.imza !== imza) { kutu.innerHTML = rotaKutulari([...D.yilSecim]); kutu.dataset.imza = imza; bolgeIsaretle(kutu); }
+  const kap = $('#yil .kars-kap')?.scrollLeft, tk = $('#yil .takvim-kap')?.scrollLeft;
+  if (hata) { $('#yil').innerHTML = ''; return; }
+
+  // Seçili şehirler ve bu ölçütle daha önce taranmış olanlar.
+  const satir = D.rotalar.filter((r) => D.yilSecim.has(anahtar(r)) || yilOzeti(r, o)).map((r) => ({ r, y: yilOzeti(r, o), b: ayBilgisi(yilOzeti(r, o)) })).sort((a, b) => (a.b.enAz === b.b.enAz ? 0 : a.b.enAz - b.b.enAz));
+  if (!satir.length) { $('#yil').innerHTML = '<p class="bos">Yukarıdan bir ya da birkaç şehir seçip tarayın. Her ayın en düşük fiyatını yan yana göreceksiniz.</p>'; return; }
+  const aylar = [...new Set(satir.flatMap((x) => x.b.aylar.map((a) => a[0])))].sort();
+  let h = '';
+  if (!aylar.length) for (let t = bugun().slice(0, 7), i = 0; i < 12; i++) { aylar.push(t); t = gunEkle(t + '-28', 5).slice(0, 7); }
+  h += '<div class="kars-kap"><table class="kars aylik"><thead><tr><th scope="col">Şehir</th>' + aylar.map((a, i) => '<th scope="col">' + ayAdi(a) + '<small>' + (i === 0 || a.endsWith('-01') ? a.slice(0, 4) : '&nbsp;') + '</small></th>').join('') + '</tr></thead><tbody>' +
+    satir.map(({ r, y, b }) => {
+      const k = anahtar(r), s = D.suren.get(yilIs(r, o)), ht = D.hatalar[yilIs(r, o)];
+      const bas = '<tr><th scope="row">' + kac(r.varis_sehir) + '<small>' + aktarmaYaz(r.max_aktarma) + '</small></th>';
+      if (s && s !== 'gun') return bas + '<td colspan="' + aylar.length + '"><span class="donuyor">' + (s === 'sirada' ? 'Sırada' : 'Aranıyor, yarım dakika sürebilir') + '</span></td></tr>';
+      if (!y) return bas + '<td colspan="' + aylar.length + '">' + (ht ? '<span class="uyari">' + kac(ht) + '</span>' : '<span class="not">Henüz taranmadı</span>') + '</td></tr>';
+      const m = new Map(b.aylar.map((x) => [x[0], x]));
+      return bas + aylar.map((a) => {
+        const x = m.get(a), secik = D.yilAcik?.k === k && D.yilAcik.ay === a;
+        if (!x || x[1] === null) return '<td class="dis" title="' + (x ? 'Fiyat yok' : 'Taranamadı') + '">-</td>';
+        return '<td><button type="button" data-yil-rota="' + k + '" data-ay="' + a + '" data-odak="y' + k + a + '" aria-pressed="' + secik + '"' + (x[1] <= b.esik ? ' class="eniyi"' : '') + ' aria-label="' + kac(r.varis_sehir) + ', ' + uzunAy(a) + ', en düşük ' + tl(x[1]) + '"><b>' + x[1].toLocaleString('tr-TR') + '</b><small>' + gunlu(x[2]) + '</small></button></td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody></table></div><p class="not" style="margin:12px 0 0">Fiyatlar TL, bütün havayolları, ' + o.gece + ' gece. Yeşil: o şehrin en ucuz üç ayı. Günleri görmek için bir aya basın.</p>';
+  const ac = D.yilAcik && satir.find((x) => anahtar(x.r) === D.yilAcik.k && x.y);
+  if (ac) h += yilAyrinti(ac.r, o, ac.y);
+  $('#yil').innerHTML = h;
+  if (kap) $('#yil .kars-kap').scrollLeft = kap;
+  if (tk && $('#yil .takvim-kap')) $('#yil .takvim-kap').scrollLeft = tk;
+}
+
+function yilAyrinti(r, o, y) {
+  const k = anahtar(r), { ay, gun } = D.yilAcik, is = yilIs(r, o), dt = D.yilDetay[is], suren = D.suren.get(is);
+  let h = '<div class="ayrinti aylik" id="yilAyrinti"><div class="yil-baslik"><h2>' + kac(r.varis_sehir) + ', ' + uzunAy(ay) + '</h2><button type="button" class="btn ikincil kucuk" data-yil-donem' + (D.is ? ' disabled' : '') + '>Bu ayı dönem olarak kaydet</button></div>';
+  if (typeof dt === 'string') return h + '<p class="not kotu">' + kac(dt) + '</p></div>';
+  if (!dt) return h + '<p class="not">Yükleniyor</p></div>';
+  const gunler = dt.takvim.filter(([g]) => g.startsWith(ay) && g >= bugun());
+  h += '<div>' + takvimCiz(gunler, gun, 'y' + k, 'yil-gun') + '<div class="gun">';
+  if (!gun) h += '<span class="not" style="margin:0">Bir güne basarak o günün THY fiyatını ve uçuşlarını alabilirsiniz.</span>';
+  else {
+    const f = gunler.find((x) => x[0] === gun)?.[1] ?? null, var_ = dt.kesin.some((x) => x.gidis === gun);
+    h += '<span>' + gunlu(gun) + ' → ' + gunlu(gunEkle(gun, o.gece)) + ': ' + (f === null ? 'fiyat görünmüyor' : 'en düşük ' + tl(f)) + '</span><button type="button" class="btn ikincil kucuk" data-yil-kesin data-odak="yk"' + (suren || D.is ? ' disabled' : '') + '>' + (suren === 'gun' ? 'Aranıyor' : (var_ ? 'Kesin fiyatı yenile' : 'Kesin fiyatı getir') + ', 1 arama') + '</button>';
+  }
+  h += '</div>' + (D.hatalar[is] ? '<p class="not kotu">' + kac(D.hatalar[is]) + '</p>' : '') + '</div>';
+  const ks = dt.kesin.filter((x) => x.gidis.startsWith(ay) && x.gidis >= bugun()).sort((a, b) => (a.gidis < b.gidis ? -1 : 1));
+  if (ks.length) h += '<div><h3>Kesin fiyatlar' + (o.yolcu > 1 ? ', ' + o.yolcu + ' yolcu toplamı' : '') + '</h3><div class="kesinler">' + ks.map((x) => kesinCiz(r, x)).join('') + '</div></div>';
+  return h + '<div class="ayrinti-alt"><span>Yıl taraması ' + zamanYaz(y.zaman) + (dt.uyari ? '. <span class="uyari">' + kac(dt.uyari) + '</span>' : '') + '</span></div></div>';
+}
+
+async function yilDetayYukle(r, o) {
+  const is = yilIs(r, o);
+  if (D.yilDetay[is] && typeof D.yilDetay[is] !== 'string') return;
+  delete D.yilDetay[is];
+  try { D.yilDetay[is] = (await sor({ islem: 'yil_oku', rota: anahtar(r), ...o })).yil || 'Günlük ayrıntı bulunamadı, bu şehri yeniden tarayın.'; } catch (e) { D.yilDetay[is] = e.message; }
+  if (D.gorunum === 'yil') ciz();
+}
+
+async function yilKesin() {
+  const r = D.rotalar.find((x) => anahtar(x) === D.yilAcik?.k), o = yilOlcutu();
+  if (!r || !D.yilAcik.gun) return;
+  const is = yilIs(r, o);
+  D.suren.set(is, 'gun'); delete D.hatalar[is]; ciz();
+  try {
+    const s = await sor({ islem: 'yil_gun', rota: anahtar(r), gidis: D.yilAcik.gun, ...o });
+    if (s.yil) D.yilDetay[is] = s.yil;
+    D.kota = s.kota; delete D.gecmis[anahtar(r)];
+  } catch (e) { D.hatalar[is] = e.message; }
+  D.suren.delete(is); ciz();
 }
 
 // Satırlar rotalar, sütunlar dönemler; her kutuda seçili ölçüte göre en uygun kesin fiyat.
@@ -283,14 +392,8 @@ function ayrintiCiz(r, t, ia) {
   const k = anahtar(r);
   let h = '';
   if (t && t.takvim.some((x) => x[1] !== null)) {
-    const f = t.takvim.filter((x) => x[1] !== null).map((x) => x[1]);
-    const enCok = Math.max(...f), enAz = Math.min(...f);
     const s = D.secili[k];
-    h += '<div><h3>Gidiş gününe göre en düşük fiyat, bütün havayolları</h3><div class="takvim-kap"><div class="takvim">' +
-      t.takvim.map(([g, f1], i) => '<button type="button" data-is="gun" data-gun="' + g + '" data-odak="g' + k + g + '" class="' + (f1 === null ? 'yok ' : f1 === enAz ? 'enaz ' : '') + (s === g ? 'secili' : '') +
-        '" aria-pressed="' + (s === g) + '" aria-label="' + gunlu(g) + ', ' + (f1 === null ? 'uçuş yok' : tl(f1)) + '" title="' + gunlu(g) + ', ' + (f1 === null ? 'uçuş yok' : tl(f1)) + '">' +
-        '<span class="c" style="height:' + (f1 === null ? 2 : Math.round(f1 / enCok * 100)) + 'px"></span><span class="t">' + utc(g).getUTCDate() + '<br>' + (i === 0 || g.endsWith('-01') ? AY[utc(g).getUTCMonth()] : '&nbsp;') + '</span></button>').join('') +
-      '</div></div><div class="gun">' + gunCiz(k, t, s, ia) + '</div></div>';
+    h += '<div><h3>Gidiş gününe göre en düşük fiyat, bütün havayolları</h3>' + takvimCiz(t.takvim, s, k, 'gun') + '<div class="gun">' + gunCiz(k, t, s, ia) + '</div></div>';
   }
   if (t?.kesin.length) {
     const o = t.kesin.find((x) => x.enUcuz?.olagan)?.enUcuz.olagan;
@@ -302,6 +405,14 @@ function ayrintiCiz(r, t, ia) {
   h += '<div class="ayrinti-alt"><span>' + (t ? 'Son tarama ' + zamanYaz(t.zaman) + ', ' + t.arama + ' arama' : 'Bu rota henüz taranmadı') + '</span>' +
     '<button type="button" class="btn ikincil kucuk" data-is="duzenle"' + (D.is ? ' disabled' : '') + '>Rotayı düzenle</button></div>';
   return '<div class="ayrinti">' + h + '</div>';
+}
+
+function takvimCiz(takvim, secili, on, islem) {
+  const f = takvim.filter((x) => x[1] !== null).map((x) => x[1]);
+  const enCok = Math.max(...f), enAz = Math.min(...f);
+  return '<div class="takvim-kap"><div class="takvim">' + takvim.map(([g, f1], i) => '<button type="button" data-is="' + islem + '" data-gun="' + g + '" data-odak="g' + on + g + '" class="' + (f1 === null ? 'yok ' : f1 === enAz ? 'enaz ' : '') + (secili === g ? 'secili' : '') +
+    '" aria-pressed="' + (secili === g) + '" aria-label="' + gunlu(g) + ', ' + (f1 === null ? 'uçuş yok' : tl(f1)) + '" title="' + gunlu(g) + ', ' + (f1 === null ? 'uçuş yok' : tl(f1)) + '">' +
+    '<span class="c" style="height:' + (f1 === null ? 2 : Math.round(f1 / enCok * 100)) + 'px"></span><span class="t">' + utc(g).getUTCDate() + '<br>' + (i === 0 || g.endsWith('-01') ? AY[utc(g).getUTCMonth()] : '&nbsp;') + '</span></button>').join('') + '</div></div>';
 }
 
 function gunCiz(k, t, s, ia) {
@@ -357,10 +468,10 @@ async function gecmisYukle(k) {
 // ---------- tarama ----------
 async function kuyruk(liste, yeniden) {
   if (D.is || !liste.length) return;
-  if (!D.gorunum) sakla('ucus-olcut', formOlcutu());
+  if (!D.gorunum || D.gorunum === 'yil') sakla('ucus-olcut', formOlcutu());
   const is = { dur: false };
   D.is = is;
-  const sira = liste.map((x) => ({ ...x, a: isAnahtari(x.r, x.o) }));
+  const sira = liste.map((x) => ({ ...x, a: x.yil ? yilIs(x.r, x.o) : isAnahtari(x.r, x.o) }));
   for (const { a } of sira) { D.suren.set(a, 'sirada'); delete D.hatalar[a]; }
   let biten = 0, hatali = 0, harcanan = 0, neden = null;
   const ilerle = () => {
@@ -371,16 +482,16 @@ async function kuyruk(liste, yeniden) {
   ciz(); ilerle();
   const isci = async () => {
     while (sira.length && !is.dur) {
-      const { r, o, a } = sira.shift();
+      const { r, o, a, yil } = sira.shift();
       const k = anahtar(r);
       D.suren.set(a, 'araniyor'); ciz();
       try {
-        const s = await sor({ islem: 'tara', rota: k, yeniden, ...o });
-        sonucKoy(r, o, s.tarama);
-        if (!s.kayitli) harcanan += s.tarama.arama;
+        const s = await sor({ islem: yil ? 'yil' : 'tara', rota: k, yeniden, ...o });
+        if (yil) { (D.yillar[k] ||= {})[yilAnahtari(r, o)] = s.ozet; D.yilDetay[a] = s.yil; } else sonucKoy(r, o, s.tarama);
+        if (!s.kayitli) harcanan += (yil ? s.yil : s.tarama).arama;
         if (!D.kota || s.kota.harcanan >= D.kota.harcanan) D.kota = s.kota;
         if (s.dur) { is.dur = true; neden = s.dur; }
-        if (D.acik === k) gecmisYukle(k); else delete D.gecmis[k];
+        if (!yil) { if (D.acik === k) gecmisYukle(k); else delete D.gecmis[k]; }
       } catch (e) {
         hatali++; D.hatalar[a] = e.message;
         if (['kota', 'anahtar', 'oturum', 'ag'].includes(e.tur)) { is.dur = true; neden = e.message; }
@@ -414,6 +525,8 @@ async function kesinAl(r) {
 }
 
 function gorunumAc(g, acik) {
+  D.yilAcik = null;
+  if (g === 'yil' && !D.yilSecim.size) $('#yilSehir').open = true;
   D.gorunum = g; D.sekme = 'Tümü'; D.acik = acik || null; D.secili = {};
   sakla('ucus-gorunum', g);
   if (!D.is) mesaj('');
@@ -423,7 +536,7 @@ function gorunumAc(g, acik) {
     $('[data-rota="' + acik + '"].rota')?.scrollIntoView({ block: 'start' });
   }
 }
-function kayitAl(s) { D.rotalar = s.rotalar; D.sonuclar = s.sonuclar; D.donemler = s.donemler; D.kota = s.kota; }
+function kayitAl(s) { D.rotalar = s.rotalar; D.sonuclar = s.sonuclar; D.yillar = s.yillar; D.donemler = s.donemler; D.kota = s.kota; }
 
 // ---------- rota penceresi ----------
 function pencere(r) {
@@ -451,19 +564,30 @@ async function rotaIslem(govde, sekme) {
 }
 
 // ---------- dönem penceresi ----------
-function donemPenceresi(d) {
-  D.donemDuzen = d ? d.id : null;
+function rotaKutulari(secili) {
+  return [...new Set(D.rotalar.map((r) => r.bolge))].map((b) =>
+    '<div class="bolge"><label><input type="checkbox" data-bolge>' + kac(b) + '</label><div>' + D.rotalar.filter((r) => r.bolge === b).map((r) =>
+      '<label><input type="checkbox" value="' + anahtar(r) + '"' + (secili.includes(anahtar(r)) ? ' checked' : '') + '>' + kac(r.varis_sehir) + '</label>').join('') + '</div></div>').join('');
+}
+function bolgeIsaretle(kap) {
+  for (const b of kap.querySelectorAll('.bolge')) {
+    const h = [...b.querySelectorAll('div input')], n = h.filter((x) => x.checked).length, ust = $('[data-bolge]', b);
+    ust.checked = n === h.length; ust.indeterminate = n > 0 && n < h.length;
+  }
+}
+// taslak: yeni dönemin hazır gelen değerleri (ör. yıl görünümünden bir ay)
+function donemPenceresi(kayitli, taslak) {
+  const d = kayitli || taslak;
+  D.donemDuzen = kayitli ? kayitli.id : null;
   const v = d || formOlcutu();
-  $('#donemBaslik').textContent = d ? 'Dönemi düzenle' : 'Dönem ekle';
+  $('#donemBaslik').textContent = kayitli ? 'Dönemi düzenle' : 'Dönem ekle';
   $('#dAd').value = d?.ad || '';
   tarihYaz('dBas', d?.bas || ''); tarihYaz('dBit', d?.bit || '');
   $('#dGece').value = v.gece || 7; $('#dYolcu').value = v.yolcu || 1; $('#dKabin').value = v.kabin || 'economy';
   const secili = d?.rotalar || [];
-  $('#dRotalar div').innerHTML = [...new Set(D.rotalar.map((r) => r.bolge))].map((b) =>
-    '<div class="bolge"><label><input type="checkbox" data-bolge>' + kac(b) + '</label><div>' + D.rotalar.filter((r) => r.bolge === b).map((r) =>
-      '<label><input type="checkbox" value="' + anahtar(r) + '"' + (secili.includes(anahtar(r)) ? ' checked' : '') + '>' + kac(r.varis_sehir) + '</label>').join('') + '</div></div>').join('');
+  $('#dRotalar div').innerHTML = rotaKutulari(secili);
   $('#donemHata').textContent = '';
-  const s = $('#donemSil'); s.hidden = !d; s.textContent = 'Dönemi sil'; delete s.dataset.emin;
+  const s = $('#donemSil'); s.hidden = !kayitli; s.textContent = 'Dönemi sil'; delete s.dataset.emin;
   donemSay();
   $('#donemPencere').showModal();
   $('#dAd').focus();
@@ -473,10 +597,7 @@ function donemFormu() {
     rotalar: [...document.querySelectorAll('#dRotalar input[value]:checked')].filter((x) => !('bolge' in x.dataset)).map((x) => x.value) };
 }
 function donemSay() {
-  for (const b of document.querySelectorAll('#dRotalar .bolge')) {
-    const h = [...b.querySelectorAll('div input')], n = h.filter((x) => x.checked).length, ust = $('[data-bolge]', b);
-    ust.checked = n === h.length; ust.indeterminate = n > 0 && n < h.length;
-  }
+  bolgeIsaretle($('#dRotalar'));
   const f = donemFormu(), hata = olcutHatasi(f);
   $('#dSayi').textContent = !f.bas || !f.bit ? f.rotalar.length + ' rota seçili' : hata || f.rotalar.length + ' rota, taraması en çok ' + f.rotalar.length * rotaArama(f) + ' arama';
 }
@@ -501,8 +622,15 @@ document.addEventListener('input', (e) => {
   if (d.tarih) $('#' + d.tarih).value = tarihCoz(e.target.value);
   else if ('gizli' in d) $('#' + e.target.id + 'Yazi').value = trTarih(e.target.value);
   if (e.target.closest('#olcut')) ciz();
+  if ('bolge' in d) for (const x of e.target.closest('.bolge').querySelectorAll('div input')) x.checked = e.target.checked;
+  if (e.target.closest('#yilSehir')) {
+    D.yilSecim = new Set([...document.querySelectorAll('#yilSehir .bolge div input:checked')].map((x) => x.value));
+    sakla('ucus-yil-sehir', [...D.yilSecim]);
+    bolgeIsaretle($('#yilSehir'));
+    $('#yilSehir>div').dataset.imza = '';
+    ciz();
+  }
   if (e.target.closest('#donemForm')) {
-    if ('bolge' in d) for (const x of e.target.closest('.bolge').querySelectorAll('div input')) x.checked = e.target.checked;
     $('#donemHata').textContent = '';
     donemSay();
   }
@@ -520,6 +648,21 @@ $('#donemler').addEventListener('click', (e) => {
 });
 $('#donemOzet').addEventListener('click', (e) => { if (e.target.closest('[data-donem-duzenle]')) donemPenceresi(aktifDonem()); });
 $('#karsilastir').addEventListener('click', (e) => { const b = e.target.closest('[data-git]'); if (b) gorunumAc(b.dataset.git, b.dataset.rota); });
+$('#yil').addEventListener('click', (e) => {
+  const h = e.target.closest('[data-ay]'), g = e.target.closest('[data-is=yil-gun]');
+  const o = yilOlcutu();
+  if (h) {
+    const k = h.dataset.yilRota;
+    D.yilAcik = D.yilAcik?.k === k && D.yilAcik.ay === h.dataset.ay ? null : { k, ay: h.dataset.ay };
+    ciz();
+    if (D.yilAcik) { yilDetayYukle(D.rotalar.find((x) => anahtar(x) === k), o); $('#yilAyrinti')?.scrollIntoView({ block: 'nearest' }); }
+  } else if (g) { D.yilAcik.gun = g.dataset.gun; ciz(); } else if (e.target.closest('[data-yil-kesin]')) yilKesin();
+  else if (e.target.closest('[data-yil-donem]')) {
+    const { k, ay } = D.yilAcik, r = D.rotalar.find((x) => anahtar(x) === k), ilk = ay + '-01';
+    const son = gunEkle(gunEkle(ay + '-28', 5).slice(0, 7) + '-01', -1);
+    donemPenceresi(null, { ad: (r.varis_sehir + ' ' + uzunAy(ay)).slice(0, 40), bas: ilk < bugun() ? bugun() : ilk, bit: son > gunEkle(bugun(), 328) ? gunEkle(bugun(), 328) : son, ...o, rotalar: [k] });
+  }
+});
 $('#donemVazgec').addEventListener('click', () => $('#donemPencere').close());
 $('#donemForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -535,7 +678,7 @@ $('#donemSil').addEventListener('click', (e) => {
 });
 $('#sekmeler').addEventListener('click', (e) => { const b = e.target.closest('[data-sekme]'); if (b) { D.sekme = b.dataset.sekme; if (!D.is) mesaj(''); ciz(); } });
 $('.secici').addEventListener('click', (e) => { const b = e.target.closest('[data-olcu]'); if (b) { D.olcu = b.dataset.olcu; sakla('ucus-olcu', D.olcu); ciz(); } });
-$('#tara').addEventListener('click', () => kuyruk(aramalar().filter((x) => !taze(x.r, x.o)), false));
+$('#tara').addEventListener('click', () => kuyruk(aramalar().filter((x) => !guncelMi(x)), false));
 $('#yeniden').addEventListener('click', () => kuyruk(aramalar(), true));
 $('#durdur').addEventListener('click', () => { if (D.is) { D.is.dur = true; mesaj('Durduruluyor, başlamış aramalar tamamlanıyor.'); } });
 $('#rotaEkle').addEventListener('click', () => pencere(null));
@@ -571,7 +714,9 @@ addEventListener('beforeunload', (e) => { if (D.is) e.preventDefault(); });
     const s = await sor({ islem: 'durum' });
     kayitAl(s);
     const g = saklaOku('ucus-gorunum');
-    if (g === 'karsilastir' ? D.donemler.length : D.donemler.some((x) => x.id === g)) D.gorunum = g;
+    for (const k of saklaOku('ucus-yil-sehir') || []) D.yilSecim.add(k);
+    if (g === 'yil') D.gorunum = g;
+    else if (g === 'karsilastir' ? D.donemler.length : D.donemler.some((x) => x.id === g)) D.gorunum = g;
     const o = ilkOlcut();
     tarihYaz('bas', o.bas); tarihYaz('bit', o.bit); $('#gece').value = o.gece; $('#yolcu').value = o.yolcu; $('#kabin').value = o.kabin;
     for (const i of ['bas', 'bit', 'dBas', 'dBit']) $('#' + i).min = bugun();

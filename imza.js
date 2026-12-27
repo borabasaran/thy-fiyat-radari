@@ -1,10 +1,10 @@
 // THY Fiyat Radarı: sürüm imzası. Görünür bir değişiklik yayınlandığında SURUM'u artırın;
-// sayfaların altında "© 2026 THY Fiyat Radarı v2.4 by bbasaran" olarak görünür.
+// sayfaların altında "© 2026 THY Fiyat Radarı v2.5 by bbasaran" olarak görünür.
 // "bbasaran" bbasaran.net'e bağlanır; yazı çevresindeki metinle aynı görünür,
 // altı çizilmez ve rengi değişmez, yalnızca üzerine gelince altçizgi belirir.
 (function () {
   var AD = 'THY Fiyat Radarı';
-  var SURUM = '2.4';
+  var SURUM = '2.5';
   var YAZAR = 'bbasaran';
   var YAZAR_URL = 'https://bbasaran.net';
 

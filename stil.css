@@ -78,6 +78,7 @@ input,select{width:100%;min-height:44px;background:var(--acik);border:1px solid 
 .donuyor{color:var(--mavi)}
 
 .ayrinti{margin:16px 0 4px;padding:18px;background:var(--acik);border-radius:10px;display:grid;gap:22px}
+.ayrinti{grid-template-columns:minmax(0,1fr)}
 .ayrinti h3{margin:0 0 8px;font-size:.95rem;font-weight:700}
 .takvim-kap{overflow-x:auto;padding:4px 2px 2px}
 .takvim{height:150px;gap:3px;min-width:min-content}
@@ -137,6 +138,27 @@ input[type=checkbox]{width:18px;height:18px;min-height:0;flex:none;accent-color:
 .kars td .eniyi b{color:var(--yesil)}
 .kars td.dis{color:var(--soluk)}
 .kars .duzey{margin:0;font-size:.78rem}
+
+.olcut.yil{grid-template-columns:repeat(3,minmax(0,220px))}
+.olcut.yil>label:nth-child(n){grid-column:auto}
+.kars td[colspan] span{position:sticky;left:110px}
+.olcut.yil .alan{display:none}
+.yil-sehir{margin:4px 0 10px;border-top:1px solid var(--cizgi);border-bottom:1px solid var(--cizgi)}
+.yil-sehir summary{cursor:pointer;font-weight:700;padding:11px 0;min-height:44px}
+.yil-sehir summary span{color:var(--soluk);font-weight:500}
+.yil-sehir>div{padding-bottom:10px}
+.yil-sehir .bolge>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px}
+.yil-sehir label{flex-direction:row;align-items:center;gap:9px;color:var(--metin);font-size:.9rem;min-height:36px}
+.yil-sehir .bolge>label{font-weight:700}
+.kars.aylik th{min-width:82px;padding-right:8px}
+.kars.aylik td{padding-right:8px}
+.kars.aylik td button{min-height:52px;padding:8px 4px 8px 0}
+.kars.aylik td b{font-size:.92rem}
+.kars.aylik td button[aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--amber)}
+.kars.aylik td button small{font-size:.76rem}
+.yil-baslik{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.yil-baslik h2{margin:0;font-size:1.08rem}
+.ayrinti.aylik{scroll-margin-top:12px}
 
 @media (max-width:860px){
   .olcut{grid-template-columns:repeat(6,1fr)}

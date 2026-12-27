@@ -282,3 +282,48 @@ test('önceki sürümün kaydı taşınır; geçmiş ve fazla sonuçlar atılır
   const s = (await x.calistir({ islem: 'durum' }))[1].sonuclar['IST-CAN'];
   assert.equal(Object.keys(s).length, 8); assert.ok(s['2027-01-23|2027-01-31|7|1|economy|0'], 'dönemin sonucu korunur');
 });
+
+const Y = { rota: 'IST-CAN', gece: 7, yolcu: 1, kabin: 'economy' };
+
+test('yıl: 11 arama, aylık özet, bir hafta taze, ana kayıtta günler durmaz', async () => {
+  const x = kur();
+  const [k, y] = await x.calistir({ islem: 'yil', ...Y });
+  assert.equal(k, 200); assert.equal(y.yil.arama, 11); assert.equal(y.kota.harcanan, 51); assert.equal(y.yil.durum, 'tamam');
+  assert.equal(y.yil.takvim.length, 329); assert.equal(y.yil.takvim[0][0], '2026-12-27'); assert.equal(y.yil.takvim.at(-1)[0], '2027-11-20');
+  assert.equal(new Set(y.yil.takvim.map((t) => t[0])).size, 329);
+  assert.equal(y.ozet.aylar.length, 12); assert.deepEqual(y.ozet.aylar[1], ['2027-01', 46900, '2027-01-31']);
+  assert.equal((await x.calistir({ islem: 'yil', ...Y }))[1].kayitli, true); assert.equal(x.cagri.length, 11);
+  await x.calistir({ islem: 'yil', ...Y, gece: 10 }); assert.equal(x.cagri.length, 22);
+  const [, d] = await x.calistir({ islem: 'durum' });
+  assert.equal(Object.keys(d.yillar['IST-CAN']).length, 2); assert.equal(d.yillar['IST-CAN']['7|1|economy|0'].takvim, undefined);
+  assert.equal((await x.calistir({ islem: 'yil_oku', ...Y }))[1].yil.takvim.length, 329);
+  await x.calistir({ islem: 'rota_sil', rota: 'IST-CAN' });
+  assert.equal((await x.calistir({ islem: 'durum' }))[1].yillar['IST-CAN'], undefined);
+  for (const b of [{ gece: 31 }, { gece: 0 }, { kabin: 'x' }, { rota: 'IST-XXX' }]) assert.equal((await x.calistir({ islem: 'yil', ...Y, rota: 'IST-HKG', ...b }))[0], 400);
+});
+
+test('yıl: yarım kalan taramada yalnızca eksik parçalar aranır; desteklenmeyen aralık fiyatsız sayılır', async () => {
+  const s = sahteAra(); let bozuk = 'gecici';
+  const ara = async (uc, g) => { if (uc === 'cheapest-dates' && g.departure_date_range.end === '2027-11-20' && bozuk) throw new ServisHatasi(bozuk, 'x.'); return s.ara(uc, g); };
+  const c = radarKur({ depo: sahteDepo(), ara, saat: () => SIMDI });
+  const [, a] = await c({ islem: 'yil', ...Y });
+  assert.equal(a.yil.durum, 'kismi'); assert.equal(a.yil.arama, 10); assert.match(a.yil.uyari, /eksik/);
+  bozuk = null;
+  const [, b] = await c({ islem: 'yil', ...Y });
+  assert.equal(b.yil.arama, 1); assert.equal(b.yil.durum, 'tamam'); assert.equal(b.yil.takvim.length, 329); assert.equal(b.kota.harcanan, 51);
+  bozuk = 'kalici';
+  const [, e] = await c({ islem: 'yil', ...Y, yeniden: true });
+  assert.equal(e.yil.durum, 'tamam'); assert.equal(e.yil.takvim.at(-1)[1], null); assert.equal(e.yil.arama, 10);
+  const hep = radarKur({ depo: sahteDepo(), ara: async () => { throw new ServisHatasi('kalici', 'olmaz'); }, saat: () => SIMDI });
+  assert.deepEqual((await hep({ islem: 'yil', ...Y }))[0], 502);
+});
+
+test('yıl: tek günün kesin fiyatı', async () => {
+  const x = kur();
+  assert.equal((await x.calistir({ islem: 'yil_gun', ...Y, gidis: '2027-05-05' }))[0], 400);
+  await x.calistir({ islem: 'yil', ...Y });
+  const [k, y] = await x.calistir({ islem: 'yil_gun', ...Y, gidis: '2027-05-05' });
+  assert.equal(k, 200); assert.equal(y.yil.kesin[0].thy.tutar, 58500); assert.equal(y.yil.kesin[0].donus, '2027-05-12'); assert.equal(y.kota.harcanan, 52);
+  assert.equal((await x.calistir({ islem: 'yil_gun', ...Y, gidis: '2028-05-05' }))[0], 400);
+  assert.equal((await x.calistir({ islem: 'gecmis', rota: 'IST-CAN' }))[1].gecmis.length, 2);
+});

@@ -12,6 +12,8 @@ Adres: https://ucus.bbasaran.net (yalnızca panel oturumuyla açılır).
 
 Sonuçlar rota ve ölçüte göre saklanır; **dönem** (ör. Ocak tatili) adı, gidiş aralığı, gece sayısı ve rotaları olan kayıtlı aramadır. "Karşılaştır" dönemleri tek tabloda gösterir. Rota başına en çok 8 sonuç tutulur, tarihi geçenler silinir (fiyat geçmişi kalır).
 
+**Yıl görünümü** bir şehrin önündeki 329 günün en düşük fiyatlarını alır (11 arama), aylık özeti `durum.json`'da, günleri `yil/<rota>.json`'da tutar ve bir hafta güncel sayar.
+
 Kendiliğinden çalışan bir tarama yoktur. Fiyat kaynağı Ignav'dır: 1.000 ücretsiz arama, sonrasında 1.000 arama 2 dolar. Başarısız aramalar sayılmaz.
 
 ## Dosyalar

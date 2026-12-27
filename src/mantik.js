@@ -187,3 +187,29 @@ export function donemDenetle(g, bugun, rotaAnahtarlari) {
   if (!rotalar.length) throw new GirdiHatasi('Dönem için en az bir rota seçin.');
   return { ad, ...o, rotalar };
 }
+
+// ---------- yıl görünümü ----------
+export const YIL_GUN = 329; // bugünden başlayan gün sayısı (servisin sınırı 329 gün sonrası)
+export const YIL_TAZE_SAAT = 7 * 24;
+
+export function yilOlcutu(g) {
+  const kabin = g.kabin || 'economy';
+  if (!KABINLER.includes(kabin)) throw new GirdiHatasi('Kabin sınıfı tanınmadı.');
+  return { gece: tamSayi(g.gece, 'Gece sayısı', 1, 30), yolcu: tamSayi(g.yolcu ?? 1, 'Yolcu sayısı', 1, 9), kabin };
+}
+
+export function yilAnahtari(rota, o) {
+  return [o.gece, o.yolcu, o.kabin, rota.max_aktarma ?? '-'].join('|');
+}
+
+// Takvim → [[ay, en düşük tutar|null, günü|null], ...]
+export function ayOzeti(takvim) {
+  const m = new Map();
+  for (const [g, t] of takvim) {
+    const a = g.slice(0, 7);
+    if (!m.has(a)) m.set(a, [a, null, null]);
+    const x = m.get(a);
+    if (t !== null && (x[1] === null || t < x[1])) { x[1] = t; x[2] = g; }
+  }
+  return [...m.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}

@@ -1,6 +1,6 @@
 // Radarın işlemleri. depo ve ara (uçuş servisi) dışarıdan verilir; testlerde sahteleri kullanılır.
 import {
-  EN_COK_DONEM, GirdiHatasi, TAZE_SAAT, UCRETSIZ_ARAMA, KESIN_GUN, aramaSayisi, donemDenetle, enUcuzGunler, gunEkle, hataSinifla,
+  EN_COK_DONEM, YIL_GUN, YIL_TAZE_SAAT, ayOzeti, yilAnahtari, yilOlcutu, GirdiHatasi, TAZE_SAAT, UCRETSIZ_ARAMA, KESIN_GUN, aramaSayisi, donemDenetle, enUcuzGunler, gunEkle, hataSinifla,
   kesinGovdesi, kesinOku, olcutAnahtari, olcutDenetle, parcala, rotaDenetle, takvimGovdesi, takvimOku, tarihGecerli
 } from './mantik.js';
 import { guncelle } from './depo.js';
@@ -9,6 +9,7 @@ import { ILK_DONEMLER, ILK_ROTALAR, ONCEKI_HARCAMA } from './rotalar.js';
 export const GUNLUK_SINIR = 300; // hatalı bir döngüye karşı emniyet
 const DURUM = 'durum.json';
 const EN_COK_GECMIS = 3000;
+const EN_COK_YIL = 4; // rota başına saklanan en çok yıl taraması
 const EN_COK_SONUC = 8; // rota başına saklanan en çok sonuç
 
 export class ServisHatasi extends Error {
@@ -18,10 +19,12 @@ export class ServisHatasi extends Error {
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 export const anahtar = (r) => r.kalkis + '-' + r.varis;
 const gecmisYolu = (k) => 'gecmis/' + k + '.json';
+const yilYolu = (k) => 'yil/' + k + '.json';
+const enYeniler = (n, kayit) => Object.fromEntries(Object.entries(kayit).sort(([, a], [, b]) => (a.zaman < b.zaman ? 1 : -1)).slice(0, n));
 export const bugunIstanbul = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(d);
 
 function bosDurum() {
-  return { rotalar: ILK_ROTALAR.map((r) => ({ ...r })), sonuclar: {}, donemler: structuredClone(ILK_DONEMLER), harcanan: ONCEKI_HARCAMA, gunluk: { gun: '', adet: 0 }, sayimDuzeltme: true };
+  return { rotalar: ILK_ROTALAR.map((r) => ({ ...r })), sonuclar: {}, yillar: {}, donemler: structuredClone(ILK_DONEMLER), harcanan: ONCEKI_HARCAMA, gunluk: { gun: '', adet: 0 }, sayimDuzeltme: true };
 }
 
 // Önceki sürümlerin kaydını bugünkü biçime getirir.
@@ -34,6 +37,7 @@ function tamamla(d) {
     for (const [k, t] of Object.entries(d.taramalar || {})) d.sonuclar[k] = { [olcutAnahtari(t, t)]: t };
     delete d.taramalar;
   }
+  d.yillar ||= {};
   if (!d.donemler) d.donemler = structuredClone(ILK_DONEMLER).map((x) => ({ ...x, rotalar: x.rotalar.filter((k) => d.rotalar.some((r) => anahtar(r) === k)) })).filter((x) => x.rotalar.length);
   return d;
 }
@@ -56,7 +60,7 @@ function kota(d) {
 }
 
 function gorunum(d, simdi) {
-  return { rotalar: d.rotalar, sonuclar: d.sonuclar, donemler: d.donemler, kota: kota(d), simdi: new Date(simdi).toISOString() };
+  return { rotalar: d.rotalar, sonuclar: d.sonuclar, yillar: d.yillar, donemler: d.donemler, kota: kota(d), simdi: new Date(simdi).toISOString() };
 }
 
 // Ignav isteği. Başarısız istekler ücretsizdir; geçici hatada iki kez daha denenir.
@@ -211,6 +215,84 @@ export function radarKur({ depo, ara, saat = Date.now }) {
     return { rota: k, tarama: yeni.sonuclar[k]?.[oa] ?? null, kota: kota(yeni) };
   }
 
+  // Yıl görünümü: bugünden başlayarak YIL_GUN günün en düşük fiyatları. Aylık özet durum.json'da,
+  // günler ayrı kayıtta durur. Yarım kalan taramada yalnızca eksik parçalar yeniden aranır.
+  async function yil(g) {
+    const o = yilOlcutu(g);
+    const bas = bugunIstanbul(new Date(saat()));
+    const bit = gunEkle(bas, YIL_GUN - 1);
+    const d = await durumOku();
+    const rota = rotaBul(d, g.rota);
+    const k = anahtar(rota);
+    const ya = yilAnahtari(rota, o);
+    const eski = (await depo.oku(yilYolu(k))).veri?.[ya] ?? null;
+    const yas = eski ? saat() - Date.parse(eski.zaman) : Infinity;
+    if (!g.yeniden && eski && eski.durum !== 'kismi' && yas < YIL_TAZE_SAAT * 3600000 && d.yillar[k]?.[ya]) {
+      return { rota: k, yil: eski, ozet: d.yillar[k][ya], kota: kota(d), kayitli: true };
+    }
+    const tamamlama = !g.yeniden && eski?.durum === 'kismi' && eski.bas === bas;
+    let takvim = tamamlama ? eski.takvim : [];
+    const parcalar = parcala(bas, bit).filter((p) => !takvim.some(([x]) => x >= p.start && x <= p.end));
+    gunlukDenetim(d, parcalar.length);
+
+    const sonZaman = saat() + 145000;
+    let harcanan = 0;
+    let hata = null;
+    const s = await Promise.allSettled(parcalar.map((p) => ara('cheapest-dates', takvimGovdesi(rota, o, p), sonZaman)));
+    s.forEach((x, i) => {
+      if (x.status === 'fulfilled') { harcanan++; takvim = takvim.concat(takvimOku(x.value)); }
+      else if (x.reason.tur === 'kalici') {
+        // Servis bu aralığı hiç desteklemiyor (ör. çok uzak tarih): fiyatsız sayılır, yeniden denenmez.
+        for (let t = parcalar[i].start; t <= parcalar[i].end; t = gunEkle(t, 1)) takvim = takvim.concat([[t, null]]);
+      } else hata = x.reason;
+    });
+    if (!harcanan) throw hata || s.find((x) => x.status === 'rejected').reason;
+    takvim.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const zaman = new Date(saat()).toISOString();
+    const durum = hata ? 'kismi' : 'tamam';
+    const kayit = { zaman, bas, bit, ...o, max_aktarma: rota.max_aktarma ?? null, durum, takvim, kesin: tamamlama ? eski.kesin : [], arama: harcanan, uyari: hata ? hata.message + ' Bazı aylar eksik, yeniden tarayınca yalnızca onlar aranır.' : null };
+    const ozet = { zaman, durum, aylar: ayOzeti(takvim) };
+    let yeni = d;
+    try {
+      await guncelle(depo, yilYolu(k), () => ({}), (v) => enYeniler(EN_COK_YIL, { ...v, [ya]: kayit }));
+      yeni = await durumYaz((v) => {
+        harca(v, harcanan);
+        if (v.rotalar.some((x) => anahtar(x) === k)) v.yillar[k] = enYeniler(EN_COK_YIL, { ...v.yillar[k], [ya]: ozet });
+      });
+    } catch (e) {
+      console.error('Yıl taraması kaydedilemedi:', e.message);
+      harca(yeni, harcanan);
+      kayit.uyari = 'Sonuç kaydedilemedi, sayfa yenilenince görünmez.';
+    }
+    return { rota: k, yil: kayit, ozet, kota: kota(yeni), kayitli: false, dur: hata && ['kota', 'anahtar'].includes(hata.tur) ? hata.message : null };
+  }
+
+  async function yilOku(g) {
+    const rota = rotaBul(await durumOku(), g.rota);
+    return { rota: g.rota, yil: (await depo.oku(yilYolu(g.rota))).veri?.[yilAnahtari(rota, yilOlcutu(g))] ?? null };
+  }
+
+  // Yıl görünümündeki bir günün kesin fiyatı (1 arama).
+  async function yilGun(g) {
+    const o = yilOlcutu(g);
+    const bugun = bugunIstanbul(new Date(saat()));
+    const d = await durumOku();
+    const rota = rotaBul(d, g.rota);
+    const k = anahtar(rota);
+    const ya = yilAnahtari(rota, o);
+    if (!tarihGecerli(g.gidis) || g.gidis < bugun || g.gidis > gunEkle(bugun, YIL_GUN)) throw new GirdiHatasi('Bu tarih aranamaz.');
+    if (!(await depo.oku(yilYolu(k))).veri?.[ya]) throw new GirdiHatasi('Önce bu rotanın yılını tarayın.');
+    gunlukDenetim(d, 1);
+    const sonuc = kesinOku(await ara('round-trip', kesinGovdesi(rota, o, g.gidis), saat() + 145000), g.gidis, o.gece);
+    sonuc.zaman = new Date(saat()).toISOString();
+    const yeni = await durumYaz((v) => harca(v, 1));
+    const detay = await guncelle(depo, yilYolu(k), () => ({}), (v) => {
+      if (v[ya]) v[ya].kesin = v[ya].kesin.filter((x) => x.gidis !== g.gidis).concat(sonuc).slice(-20);
+    });
+    await gecmiseEkle(rota, o, [sonuc]).catch((e) => console.error('Geçmiş yazılamadı:', e.message));
+    return { rota: k, yil: detay[ya] ?? null, kota: kota(yeni) };
+  }
+
   async function rotaKaydet(g) {
     const r = rotaDenetle(g);
     const k = anahtar(r);
@@ -236,6 +318,7 @@ export function radarKur({ depo, ara, saat = Date.now }) {
         v.rotalar[eski] = r;
         if (g.eski !== k) {
           delete v.sonuclar[g.eski];
+          delete v.yillar[g.eski];
           for (const x of v.donemler) x.rotalar = x.rotalar.map((y) => (y === g.eski ? k : y));
         }
       }
@@ -261,6 +344,7 @@ export function radarKur({ depo, ara, saat = Date.now }) {
       rotaBul(v, g.rota);
       v.rotalar = v.rotalar.filter((x) => anahtar(x) !== g.rota);
       delete v.sonuclar[g.rota];
+      delete v.yillar[g.rota];
       // Rotası kalmayan dönem de silinmez; düzenlenip yeni rota seçilebilir.
       for (const x of v.donemler) x.rotalar = x.rotalar.filter((y) => y !== g.rota);
     });
@@ -297,7 +381,7 @@ export function radarKur({ depo, ara, saat = Date.now }) {
     return { rota: g.rota, gecmis: (await depo.oku(gecmisYolu(g.rota))).veri ?? [] };
   }
 
-  const islemler = { durum: async () => gorunum(await durumOku(), saat()), tara, gun, rota_kaydet: rotaKaydet, rota_sil: rotaSil, donem_kaydet: donemKaydet, donem_sil: donemSil, donem_rota_cikar: donemdenCikar, gecmis };
+  const islemler = { durum: async () => gorunum(await durumOku(), saat()), tara, gun, yil, yil_oku: yilOku, yil_gun: yilGun, rota_kaydet: rotaKaydet, rota_sil: rotaSil, donem_kaydet: donemKaydet, donem_sil: donemSil, donem_rota_cikar: donemdenCikar, gecmis };
 
   // Dönen: [HTTP kodu, gövde]
   return async function calistir(g) {
