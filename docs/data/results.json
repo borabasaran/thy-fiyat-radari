@@ -1,18 +1,23 @@
 {
-  "guncellemeZamani": "2026-12-26T23:18:13+00:00",
-  "kaynak": "google-flights (Turkish Airlines filtreli)",
+  "guncellemeZamani": "2026-12-27T16:43:59+00:00",
+  "kaynak": "Ignav (Turkish Airlines filtreli)",
+  "kota": {
+    "kullanilan": 4,
+    "ucretsiz": 1000,
+    "kalan": 996
+  },
   "sorgulananBolge": "Asya",
   "bolgeGuncellemeZamanlari": {
-    "Asya": "2026-12-26T23:17:53+00:00",
+    "Asya": "2026-12-27T16:43:16+00:00",
     "Amerika": "2026-08-21T11:08:08+00:00",
     "Avrupa": "2026-08-01T17:17:44+00:00"
   },
   "hucreSayisi": 187,
-  "basariSayisi": 84,
+  "basariSayisi": 88,
   "fiyatBulunamadiSayisi": 49,
-  "hataSayisi": 54,
-  "yeniHucreSayisi": 36,
-  "yeniHataSayisi": 34,
+  "hataSayisi": 50,
+  "yeniHucreSayisi": 4,
+  "yeniHataSayisi": 0,
   "sonuclar": [
     {
       "rota": "İstanbul (IST) → Boston (BOS)",
@@ -974,11 +979,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-20",
-      "sorguZamani": "2026-12-26T23:17:25+00:00",
+      "sorguZamani": "2026-12-27T16:43:16+00:00",
       "donusTarihi": "2027-01-27",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 63517.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Guangzhou (CAN)",
@@ -990,11 +997,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-22",
-      "sorguZamani": "2026-12-26T23:17:25+00:00",
+      "sorguZamani": "2026-12-27T16:43:16+00:00",
       "donusTarihi": "2027-01-29",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 67638.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Guangzhou (CAN)",
@@ -1006,11 +1015,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-24",
-      "sorguZamani": "2026-12-26T23:17:25+00:00",
+      "sorguZamani": "2026-12-27T16:43:16+00:00",
       "donusTarihi": "2027-01-31",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: AttributeError: 'NoneType' object has no attribute 'text'"
+      "tutar": 53473.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Guangzhou (CAN)",
@@ -1022,11 +1033,13 @@
       "bolge": "Asya",
       "seyahatTipi": "R",
       "gidisTarihi": "2027-01-26",
-      "sorguZamani": "2026-12-26T23:17:25+00:00",
+      "sorguZamani": "2026-12-27T16:43:16+00:00",
       "donusTarihi": "2027-02-02",
-      "durum": "hata",
-      "hataTuru": "veri-ayristirma",
-      "detay": "Google Flights yanıtı ayrıştırılamadı: IndexError: list index out of range"
+      "tutar": 62744.0,
+      "paraBirimi": "TRY",
+      "adayFiyatSayisi": 4,
+      "durum": "ok",
+      "aktarma": 0
     },
     {
       "rota": "İstanbul (IST) → Hong Kong (HKG)",
