@@ -1,6 +1,6 @@
 # THY Fiyat Radarı ✈
 
-Birden çok destinasyonu ve tarih aralığını SerpApi aracılığıyla Google Flights üzerinden sorgular, yalnızca Turkish Airlines (`TK`) sonuçlarını gösterir ve en düşük fiyatları GitHub Pages panosunda sunar.
+Birden çok destinasyonu ve tarih aralığını Ignav uçuş verisi servisiyle sorgular, yalnızca Turkish Airlines (`TK`) sonuçlarını gösterir ve en düşük fiyatları GitHub Pages panosunda sunar.
 
 ## Neler var?
 
@@ -82,14 +82,14 @@ Geçerli örnek:
 
 ## Veri kaynağı ve sınırlamalar
 
-Fiyatlar [SerpApi](https://serpapi.com/google-flights-api) aracılığıyla Google Flights verisinden alınır ve TK uçuşlarıyla sınırlandırılır. Bu resmî bir THY API entegrasyonu değildir. Fiyatlar bilgilendirme amaçlıdır ve rezervasyon anında farklılaşabilir.
+Fiyatlar [Ignav](https://ignav.com/docs) uçuş verisi servisinden alınır ve TK uçuşlarıyla sınırlandırılır. Yalnızca servisin doğruladığı fiyatlar gösterilir. Bu resmî bir THY API entegrasyonu değildir. Fiyatlar bilgilendirme amaçlıdır ve rezervasyon anında farklılaşabilir.
 
 ### Anahtar
 
-SerpApi anahtarı depoda **Settings → Secrets and variables → Actions** altında `SERPAPI_KEY` adıyla saklanır. Dosyalara ya da panoya yazılmaz.
+Ignav anahtarı depoda **Settings → Secrets and variables → Actions** altında `IGNAV_KEY` adıyla saklanır. Dosyalara ya da panoya yazılmaz.
 
 ### Arama hakkı
 
-Her rota ve gidiş tarihi bir arama hakkı kullanır (9 rota × 4 tarih = 36). Ücretsiz planda ayda 250, saatte 50 arama vardır. Tarama başlamadan anahtar, tarihler ve kalan hak denetlenir; yetersizse hiçbir arama yapılmadan durulur. Geçmiş tarihler sorgulanmaz.
+Her rota ve gidiş tarihi bir arama kullanır (9 rota × 4 tarih = 36). İlk 1.000 arama ücretsizdir ve yenilenmez. Ignav kalan hakkı bildirmediği için sayaç bu depoda tutulur ve yaklaşıktır. Tarama başlamadan tarihler ve anahtar denetlenir. Geçmiş tarihler sorgulanmaz, hatalı istekler haktan düşmez.
 
 Hiçbir fiyat alınamayan tarama başarısız sayılır ve yayımlanmış veriler değişmez.

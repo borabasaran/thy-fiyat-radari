@@ -11,7 +11,6 @@ import signal
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Iterable
@@ -20,11 +19,14 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "docs" / "config.json"
 OUTPUT_PATH = ROOT / "docs" / "data" / "results.json"
 HISTORY_PATH = ROOT / "docs" / "data" / "history.jsonl"
-SERPAPI_ARAMA = "https://serpapi.com/search.json"
-SERPAPI_HESAP = "https://serpapi.com/account.json"
-KABINLER = {"economy": 1, "premium-economy": 2, "business": 3, "first": 4}
-# SerpApi "stops": 0 farketmez, 1 aktarmasız, 2 en fazla 1, 3 en fazla 2 aktarma
-AKTARMA_KODLARI = {None: 0, 0: 1, 1: 2, 2: 3}
+IGNAV_ADRES = "https://ignav.com/api/fares/"
+KABINLER = {
+    "economy": "economy",
+    "premium-economy": "premium_economy",
+    "business": "business",
+    "first": "first",
+}
+UCRETSIZ_ARAMA = 1000
 IATA_DUZELTMELERI = {"HGK": "HKG", "DWF": "DFW"}
 SEHIRLER = {
     "IST": "İstanbul",
@@ -169,146 +171,169 @@ class FiyatBulunamadi(Exception):
 
 
 class AnahtarHatasi(Exception):
-    """SerpApi anahtarı eksik ya da geçersiz."""
+    """Ignav anahtarı eksik, geçersiz ya da hesabın e-postası doğrulanmamış."""
 
 
 class KotaHatasi(Exception):
-    """SerpApi aylık ya da saatlik arama hakkı doldu."""
+    """Ignav ücretsiz arama hakkı ya da harcama sınırı doldu."""
+
+
+class IstekHatasi(ValueError):
+    """Ignav isteğin içeriğini reddetti."""
+
+    def __init__(self, kod: str, ileti: str) -> None:
+        super().__init__(ileti)
+        self.kod = kod
 
 
 class GeciciHata(Exception):
     """Yeniden denenebilir bağlantı ya da kaynak hatası."""
 
 
-def serpapi_getir(adres: str, parametreler: dict[str, Any], sure: float = 90) -> dict[str, Any]:
-    """İstek gönderir. Hata iletilerine anahtarı içeren adres hiçbir zaman yazılmaz."""
-    anahtar = (os.environ.get("SERPAPI_KEY") or "").strip()
+def ignav_iste(uc: str, govde: dict[str, Any], sure: float = 60) -> dict[str, Any]:
+    """Ignav'a istek gönderir. Yalnızca başarılı (200) yanıtlar arama hakkından düşer."""
+    anahtar = (os.environ.get("IGNAV_KEY") or "").strip()
     if not anahtar:
-        raise AnahtarHatasi("SERPAPI_KEY tanımlı değil")
-    sorgu = urllib.parse.urlencode({**parametreler, "api_key": anahtar})
+        raise AnahtarHatasi("IGNAV_KEY tanımlı değil")
     istek = urllib.request.Request(
-        f"{adres}?{sorgu}", headers={"User-Agent": "thy-fiyat-radari"}
+        IGNAV_ADRES + uc,
+        data=json.dumps(govde).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "X-Api-Key": anahtar,
+            "User-Agent": "thy-fiyat-radari",
+        },
+        method="POST",
     )
     try:
         with urllib.request.urlopen(istek, timeout=sure) as yanit:
             return json.loads(yanit.read().decode("utf-8"))
     except urllib.error.HTTPError as hata:
         try:
-            ileti = str(json.loads(hata.read().decode("utf-8")).get("error") or "")
+            ayrinti = json.loads(hata.read().decode("utf-8"))["error"]
+            kod, ileti = str(ayrinti.get("code") or ""), str(ayrinti.get("message") or "")
         except Exception:  # noqa: BLE001
-            ileti = ""
-        ileti = ileti.replace(anahtar, "***")[:200]
+            kod, ileti = "", ""
+        aciklama = f"{kod or hata.code}: {ileti}".replace(anahtar, "***")[:240]
         if hata.code in (401, 403):
-            raise AnahtarHatasi(f"SerpApi anahtarı kabul edilmedi ({hata.code})") from None
-        if hata.code == 429:
-            raise KotaHatasi(ileti or "SerpApi arama hakkı doldu") from None
-        if hata.code >= 500:
-            raise GeciciHata(f"SerpApi sunucu hatası ({hata.code})") from None
-        raise ValueError(f"SerpApi isteği reddetti ({hata.code}): {ileti}") from None
+            raise AnahtarHatasi(f"Ignav anahtarı kabul edilmedi ({aciklama})") from None
+        if hata.code in (402, 429):
+            raise KotaHatasi(f"Ignav arama hakkı doldu ({aciklama})") from None
+        if hata.code >= 500 or kod == "unable_to_complete_request":
+            raise GeciciHata(f"Ignav geçici hatası ({aciklama})") from None
+        raise IstekHatasi(kod, f"Ignav isteği reddetti ({aciklama})") from None
     except RotaZamanAsimi:
         raise
     except (urllib.error.URLError, TimeoutError, ConnectionError) as hata:
-        raise GeciciHata(f"SerpApi bağlantı hatası: {type(hata).__name__}") from None
+        raise GeciciHata(f"Ignav bağlantı hatası: {type(hata).__name__}") from None
 
 
-def sorgu_parametreleri(
+def sorgu_govdesi(
     rota: dict[str, Any], gidis: dt.date, ayarlar: dict[str, Any]
-) -> dict[str, Any]:
-    tip = str(rota.get("seyahatTipi", "O")).upper()
+) -> tuple[str, dict[str, Any]]:
     aktarma = rota.get("maxAktarma", ayarlar.get("maxAktarma"))
-    if aktarma is not None:
-        aktarma = int(aktarma)
-    havayollari = rota.get("havayolular") or ayarlar.get("havayolular") or ["TK"]
-    parametreler = {
-        "engine": "google_flights",
-        "departure_id": rota["kalkis"],
-        "arrival_id": rota["varis"],
-        "outbound_date": gidis.isoformat(),
-        "type": 1 if tip == "R" else 2,
-        "include_airlines": ",".join(havayollari),
-        "stops": AKTARMA_KODLARI.get(aktarma, 0),
-        "travel_class": KABINLER.get(str(ayarlar.get("kabin", "economy")), 1),
+    govde: dict[str, Any] = {
+        "origin": rota["kalkis"],
+        "destination": rota["varis"],
+        "departure_date": gidis.isoformat(),
         "adults": int(ayarlar.get("yolcuSayisi", 1)),
-        "currency": str(ayarlar.get("paraBirimiTercihi") or "TRY").upper(),
-        "hl": "tr",
-        "gl": "tr",
-        # Google Flights sayfasında görünen sonuçların aynısını ister.
-        "deep_search": "true",
+        "cabin_class": KABINLER.get(str(ayarlar.get("kabin", "economy")), "economy"),
+        "airlines_include": rota.get("havayolular") or ayarlar.get("havayolular") or ["TK"],
+        # Para birimini pazar belirler: TR pazarı fiyatları TL döndürür.
+        "market": str(ayarlar.get("pazar") or "TR").upper(),
     }
-    if tip == "R":
+    if aktarma is not None:
+        govde["max_stops"] = int(aktarma)
+    if str(rota.get("seyahatTipi", "O")).upper() == "R":
         donus = gidis + dt.timedelta(days=int(rota.get("konaklamaGun", 7)))
-        parametreler["return_date"] = donus.isoformat()
-    return parametreler
+        govde["return_date"] = donus.isoformat()
+        return "round-trip", govde
+    return "one-way", govde
 
 
-def en_ucuzu_sec(yanit: dict[str, Any]) -> tuple[float, int, int | None]:
-    """"En iyi" ve "diğer" uçuşların tümünden en ucuzunu seçer."""
-    durum = (yanit.get("search_metadata") or {}).get("status")
-    if durum == "Error":
-        raise GeciciHata(f"SerpApi araması tamamlanamadı: {yanit.get('error') or ''}"[:200])
-    ucuslar = [*(yanit.get("best_flights") or []), *(yanit.get("other_flights") or [])]
-    if not ucuslar and durum != "Success":
-        raise ValueError("SerpApi yanıtı beklenen biçimde değil")
+def en_ucuzu_sec(yanit: dict[str, Any]) -> tuple[float, str, int, int | None]:
+    """Doğrulanmış fiyatların en ucuzunu seçer; tahminî fiyatlar kullanılmaz."""
+    secenekler = yanit.get("itineraries")
+    if not isinstance(secenekler, list):
+        raise ValueError("Ignav yanıtı beklenen biçimde değil")
     fiyatli = [
-        ucus
-        for ucus in ucuslar
-        if isinstance(ucus.get("price"), (int, float)) and ucus["price"] > 0
+        secenek
+        for secenek in secenekler
+        if (secenek.get("price") or {}).get("status") == "verified"
+        and isinstance(secenek["price"].get("amount"), (int, float))
+        and secenek["price"]["amount"] > 0
     ]
     if not fiyatli:
         raise FiyatBulunamadi(
-            "uçuş var, fiyatı yayımlanmamış" if ucuslar else "uygun TK uçuşu bulunamadı"
+            "yalnızca doğrulanmamış fiyat var" if secenekler else "uygun TK uçuşu bulunamadı"
         )
-    en_ucuz = min(fiyatli, key=lambda ucus: ucus["price"])
-    bacaklar = en_ucuz.get("flights")
+    en_ucuz = min(fiyatli, key=lambda secenek: secenek["price"]["amount"])
+    bacaklar = (en_ucuz.get("outbound") or {}).get("segments")
     aktarma = max(len(bacaklar) - 1, 0) if bacaklar else None
-    return float(en_ucuz["price"]), len(fiyatli), aktarma
+    fiyat = en_ucuz["price"]
+    return float(fiyat["amount"]), str(fiyat["currency"]), len(fiyatli), aktarma
 
 
 def sorgula(rota: dict[str, Any], gidis: dt.date, ayarlar: dict[str, Any]):
-    parametreler = sorgu_parametreleri(rota, gidis, ayarlar)
-    tutar, aday, aktarma = en_ucuzu_sec(serpapi_getir(SERPAPI_ARAMA, parametreler))
-    return tutar, parametreler["currency"], aday, aktarma
+    uc, govde = sorgu_govdesi(rota, gidis, ayarlar)
+    return en_ucuzu_sec(ignav_iste(uc, govde))
 
 
-def kota_oku() -> dict[str, int]:
-    """Hesap sorgusu ücretsizdir ve arama hakkından düşmez."""
-    hesap = serpapi_getir(SERPAPI_HESAP, {}, sure=30)
-    kalan = int(hesap.get("total_searches_left") or 0)
-    saatlik = hesap.get("account_rate_limit_per_hour")
-    bu_saat = int(hesap.get("this_hour_searches") or 0)
-    return {
-        "kalan": kalan,
-        "aylik": int(hesap.get("searches_per_month") or 0),
-        "saatlikKalan": max(0, int(saatlik) - bu_saat) if saatlik else kalan,
-    }
+def hesabi_sina() -> None:
+    """Anahtarı ücretsiz sınar: geçmiş tarihli istek bilerek reddedilir ve haktan düşmez."""
+    dun = (dt.date.today() - dt.timedelta(days=2)).isoformat()
+    try:
+        ignav_iste(
+            "one-way",
+            {"origin": "IST", "destination": "BER", "departure_date": dun, "market": "TR"},
+            sure=30,
+        )
+    except IstekHatasi as hata:
+        if hata.kod != "departure_date_in_past":
+            raise
 
 
 def on_denetim(
     tur: str, config: dict[str, Any], bolge: str | None, anahtar: str | None
 ) -> int:
-    """Tarama başlamadan anahtar, tarih ve kotayı denetler; sorun varsa durdurur."""
-    gerekli = sum(
-        len(gelecek_tarihler(rota)) for rota in secili_rotalar(config, bolge, anahtar)
-    )
+    """Tarama başlamadan tarihleri, anahtarı ve arama hakkını denetler."""
     try:
         if tur == "tarih":
+            gerekli = sum(
+                len(gelecek_tarihler(rota))
+                for rota in secili_rotalar(config, bolge, anahtar)
+            )
             if not gerekli:
                 raise ValueError("Seçilen kapsamda bugünden sonrasına ait gidiş tarihi yok.")
-            print(f"{gerekli} sorgu yapılacak.")
+            print(f"{gerekli} arama yapılacak.")
             return 0
-        kota = kota_oku()
-        if tur == "kota":
-            if gerekli > kota["kalan"]:
-                raise KotaHatasi(f"{gerekli} arama gerekli, bu ay {kota['kalan']} hak kaldı.")
-            if gerekli > kota["saatlikKalan"]:
-                raise KotaHatasi(
-                    f"{gerekli} arama gerekli, bu saat {kota['saatlikKalan']} hak kaldı."
-                )
-        print(f"SerpApi: bu ay {kota['kalan']}, bu saat {kota['saatlikKalan']} arama hakkı var.")
+        try:
+            hesabi_sina()
+        except KotaHatasi:
+            if tur == "kota":
+                raise
+        print("Ignav hesabı hazır.")
         return 0
-    except (AnahtarHatasi, KotaHatasi, GeciciHata, ValueError) as hata:
+    except GeciciHata as hata:
+        # Kısa süreli kesinti taramayı engellemez; aramalar ayrıca yeniden denenir.
+        print(f"::warning::{hata}")
+        return 0
+    except (AnahtarHatasi, KotaHatasi, ValueError) as hata:
         print(f"::error::{hata}")
         return 1
+
+
+def arama_sayaci(eski: dict[str, Any], yeni: list[dict[str, Any]]) -> dict[str, int]:
+    """Ignav kalan hakkı bildirmediği için haktan düşen aramalar burada sayılır."""
+    onceki = int((eski.get("kota") or {}).get("kullanilan") or 0)
+    kullanilan = onceki + sum(
+        1 for hucre in yeni if hucre.get("durum") in ("ok", "fiyat-bulunamadi")
+    )
+    return {
+        "kullanilan": kullanilan,
+        "ucretsiz": UCRETSIZ_ARAMA,
+        "kalan": max(0, UCRETSIZ_ARAMA - kullanilan),
+    }
 
 
 def hata_turu(hata: Exception) -> str:
@@ -554,12 +579,6 @@ def birlestir(parca_dizini: Path) -> int:
         print(f"::error::Hiçbir fiyat alınamadı, önceki veriler korundu: {nedenler[0]}")
         return 1
 
-    try:
-        kota = kota_oku()
-    except Exception as hata:  # noqa: BLE001
-        print(f"Kota bilgisi okunamadı: {hata}")
-        kota = None
-
     tum_hucreler = korunan + yeni_sonuclar
     simdi = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     bolge_zamanlari = dict(eski.get("bolgeGuncellemeZamanlari") or {})
@@ -569,8 +588,8 @@ def birlestir(parca_dizini: Path) -> int:
     durumlar = [hucre.get("durum") for hucre in tum_hucreler]
     cikti = {
         "guncellemeZamani": simdi,
-        "kaynak": "Google Flights, SerpApi üzerinden (Turkish Airlines filtreli)",
-        "kota": {**kota, "zaman": simdi} if kota else eski.get("kota"),
+        "kaynak": "Ignav (Turkish Airlines filtreli)",
+        "kota": arama_sayaci(eski, yeni_sonuclar),
         "sorgulananBolge": (
             payloadlar[0]["bolge"]
             if len({p["bolge"] for p in payloadlar}) == 1
@@ -618,7 +637,7 @@ def birlestir(parca_dizini: Path) -> int:
                     "donusTarihi": hucre.get("donusTarihi"),
                     "tutar": hucre["tutar"],
                     "paraBirimi": hucre["paraBirimi"],
-                    "kaynak": "serpapi",
+                    "kaynak": "ignav",
                 },
                 ensure_ascii=False,
             )

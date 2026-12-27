@@ -240,7 +240,7 @@
   </section>
 </div>
 
-<footer>Fiyatlar, SerpApi üzerinden alınan Google Flights verisinden yalnızca Turkish Airlines uçuşlarına filtrelenerek alınır. Şehir adları kolay okunabilirlik için IATA kodlarının yanında gösterilir. Satın alma anındaki fiyat değişebilir.</footer>
+<footer>Fiyatlar Ignav uçuş verisi servisinden, yalnızca Turkish Airlines uçuşlarına filtrelenerek alınır. Şehir adları kolay okunabilirlik için IATA kodlarının yanında gösterilir. Satın alma anındaki fiyat değişebilir.</footer>
 
 <script>
 "use strict";
@@ -303,9 +303,9 @@ function eskilikHtml(h){
 function ciz(veri){
   sonVeri=veri;
   $("#zaman").textContent=new Date(veri.guncellemeZamani).toLocaleString("tr-TR",{dateStyle:"medium",timeStyle:"short"});
-  const ortam=$("#ortam");ortam.textContent=veri.ornekVeri?"örnek veri":"Google Flights · TK";ortam.className="rozet "+(veri.ornekVeri?"test":"prod");
+  const ortam=$("#ortam");ortam.textContent=veri.ornekVeri?"örnek veri":"Ignav · TK";ortam.className="rozet "+(veri.ornekVeri?"test":"prod");
   const bz=veri.bolgeGuncellemeZamanlari?.[aktifSekme];$("#bolgeZamani").textContent=bz?`${aktifSekme}: ${new Date(bz).toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"})}`:"";
-  const kt=veri.kota;$("#kota").textContent=kt?`${bz?" · ":""}Kalan arama hakkı: ${kt.kalan}/${kt.aylik}`:"";
+  const kt=veri.kota;$("#kota").textContent=kt?`${bz?" · ":""}`+(kt.kalan>0?`Kalan ücretsiz arama: yaklaşık ${kt.kalan}/${kt.ucretsiz}`:"Ücretsiz arama hakkı bitti"):"";
   sekmeCiz();ozetCiz(veri);
   const gruplar=new Map();
   for(const h of veri.sonuclar||[]){if((h.bolge||"Avrupa")!==aktifSekme)continue;const anahtar=`${h.kalkis}-${h.varis}`;if(!gruplar.has(anahtar))gruplar.set(anahtar,[]);gruplar.get(anahtar).push(h)}
@@ -320,7 +320,7 @@ function ciz(veri){
         const oran=max>min?(h.tutar-min)/(max-min):0,ton=150-Math.round(oran*150),encucuz=h.tutar===min?" encucuz":"";
         html+=`<article class="hucre${encucuz}" style="--isi:hsl(${ton} 70% 52%)"><a href="${thyLinki(h)}" target="_blank" rel="noopener"><div class="tarih">${trTarih(h.gidisTarihi)}${h.donusTarihi?" → "+trTarih(h.donusTarihi):""}</div><div class="fiyat">${trPara(h.tutar)}<span class="pb">${esc(h.paraBirimi)}</span></div>${fiyatDegisimHtml(h)}<div class="altbilgi">${h.aktarma===0?"aktarmasız":h.aktarma>0?`${h.aktarma} aktarma`:"uçuş ayrıntısı"}</div>${eskilikHtml(h)}</a></article>`;
       }else{
-        const hataNotlari={"veri-ayristirma":"yanıt ayrıştırma hatası","zaman-asimi":"rota zaman aşımı","baglanti":"bağlantı hatası","anahtar":"SerpApi anahtarı geçersiz","kota":"arama hakkı doldu","beklenmeyen":"teknik sorgu hatası"};
+        const hataNotlari={"veri-ayristirma":"yanıt ayrıştırma hatası","zaman-asimi":"rota zaman aşımı","baglanti":"bağlantı hatası","anahtar":"Ignav anahtarı geçersiz","kota":"arama hakkı doldu","beklenmeyen":"teknik sorgu hatası"};
         const not=h.durum==="hata"?(hataNotlari[h.hataTuru]||"teknik sorgu hatası"):"uygun TK fiyatı bulunamadı";
         const eski=h.sonBasariliTutar!=null?`<div class="altbilgi">Son başarılı fiyat: ${trPara(h.sonBasariliTutar)} ${esc(h.sonBasariliParaBirimi||"")}${h.sonBasariliSorguZamani?` · ${new Date(h.sonBasariliSorguZamani).toLocaleDateString("tr-TR")}`:""}</div>`:"";
         const detay=h.detay?`<details class="hata-detay"><summary>Ayrıntı</summary>${esc(h.detay)}</details>`:"";
@@ -354,7 +354,7 @@ async function runBul(token,baslangic){
   throw new Error("Başlatılan Actions çalışması bulunamadı");
 }
 
-const DURMA_NEDENLERI={"Tarih denetimi":"Seçili tarihlerin hepsi geçmişte kalmış. Rotaları düzenleyip ileri bir tarih seçin.","Anahtar denetimi":"SerpApi anahtarı eksik ya da geçersiz. Depo ayarlarında SERPAPI_KEY değerini denetleyin.","Kota denetimi":"SerpApi arama hakkı bu tarama için yetmiyor. Saatlik sınırsa bir saat sonra yeniden deneyin.","Sonuçları birleştir":"Hiçbir fiyat alınamadı; önceki veriler korundu."};
+const DURMA_NEDENLERI={"Tarih denetimi":"Seçili tarihlerin hepsi geçmişte kalmış. Rotaları düzenleyip ileri bir tarih seçin.","Anahtar denetimi":"Ignav anahtarı eksik ya da geçersiz. Depo ayarlarında IGNAV_KEY değerini ve Ignav hesabınızın e-posta onayını denetleyin.","Kota denetimi":"Ignav arama hakkı ya da harcama sınırı doldu. Devam etmek için ignav.com hesabınızdaki ödeme ayarlarına bakın.","Sonuçları birleştir":"Hiçbir fiyat alınamadı; önceki veriler korundu."};
 function durmaNedeni(jobs){for(const j of jobs)for(const a of j.steps||[])if(a.conclusion==="failure"&&DURMA_NEDENLERI[a.name])return DURMA_NEDENLERI[a.name];return""}
 
 function canliDurumCiz(jobs){
@@ -415,7 +415,7 @@ async function configYukle(){const y=await fetch("config.json?t="+Date.now(),{ca
 async function gecerliRotalariYukle(){try{const y=await fetch("config.json?t="+Date.now(),{cache:"no-store"});if(!y.ok)throw new Error("HTTP "+y.status);const ham=await y.json();gecerliRotalar.clear();for(const b of ham.rotalar||[]){const kalkislar=b.kalkislar||[b.kalkis||"IST"],varislar=b.varislar||(b.varis?[b.varis]:[]);for(const kalkis of kalkislar)for(const varis of varislar)gecerliRotalar.add(`${kodDuzelt(kalkis)}-${kodDuzelt(varis)}`)}if(sonVeri)ciz(sonVeri)}catch(_){}}
 function genelCiz(){$("#gTip").value=genel.tip;$("#gBas").value=isoToTr(genel.bas);$("#gBit").value=isoToTr(genel.bit);$("#gBasTakvim").value=genel.bas;$("#gBitTakvim").value=genel.bit;$("#gAdim").value=genel.adim;$("#gKonak").value=genel.konak;$("#gYolcu").value=genel.yolcu;$("#gKonakAlan").style.display=genel.tip==="O"?"none":"flex"}
 function editorCiz(){const kap=$("#bloklar");kap.innerHTML="";$("#editorBaslik").textContent=`${aktifSekme.toUpperCase()} ROTALARI`;config.rotalar.forEach((b,i)=>{if((b.bolge||"Avrupa")!==aktifSekme)return;const d=document.createElement("div");d.className="satir";d.innerHTML=`<div class="alan"><label>Kalkış</label><input data-i="${i}" data-k="kalkis" maxlength="3" value="${esc(b.kalkis)}"></div><div class="alan"><label>Varışlar — virgülle</label><input data-i="${i}" data-k="varislar" value="${esc((b.varislar||[]).join(", "))}" placeholder="BER, MUC, FRA"></div><div class="alan"><label>En fazla aktarma</label><select data-i="${i}" data-k="maxAktarma"><option value="" ${b.maxAktarma===""?"selected":""}>farketmez</option><option value="0" ${+b.maxAktarma===0?"selected":""}>aktarmasız</option><option value="1" ${+b.maxAktarma===1?"selected":""}>1 aktarma</option><option value="2" ${+b.maxAktarma===2?"selected":""}>2 aktarma</option></select></div><button class="sil" data-sil="${i}">Sil</button>`;kap.appendChild(d)});if(!kap.children.length)kap.innerHTML='<p class="ipucu">Bu bölgede rota yok. “+ Rota grubu” ile ekleyin.</p>';ozetle()}
-function ozetle(){const d1=new Date(genel.bas),d2=new Date(genel.bit);let hucre=0;if(!isNaN(d1)&&!isNaN(d2)&&d2>=d1){const gun=Math.floor((d2-d1)/86400000)+1,tarihSayisi=Math.ceil(gun/Math.max(1,genel.adim));for(const b of config.rotalar)if((b.bolge||"Avrupa")===aktifSekme)hucre+=tarihSayisi*(b.varislar?.length||0)}const kalan=sonVeri?.kota?.kalan;$("#ozetEditor").textContent=hucre?`${hucre} arama hakkı kullanır${kalan!=null?` · kalan ${kalan}`:""}${hucre>50?" · ücretsiz planda saatte en fazla 50":""}`:""}
+function ozetle(){const d1=new Date(genel.bas),d2=new Date(genel.bit);let hucre=0;if(!isNaN(d1)&&!isNaN(d2)&&d2>=d1){const gun=Math.floor((d2-d1)/86400000)+1,tarihSayisi=Math.ceil(gun/Math.max(1,genel.adim));for(const b of config.rotalar)if((b.bolge||"Avrupa")===aktifSekme)hucre+=tarihSayisi*(b.varislar?.length||0)}const kalan=sonVeri?.kota?.kalan;$("#ozetEditor").textContent=hucre?`${hucre} arama yapar${kalan!=null?` · ücretsiz kalan yaklaşık ${kalan}`:""}`:""}
 function editorAc(ac){$("#ortu").classList.toggle("acik",ac);document.body.style.overflow=ac?"hidden":""}
 
 $(".genel").addEventListener("input",()=>{genel.tip=$("#gTip").value;genel.bas=trToIso($("#gBas").value);genel.bit=trToIso($("#gBit").value);genel.adim=Math.max(1,+$("#gAdim").value||1);genel.konak=Math.max(1,+$("#gKonak").value||1);genel.yolcu=Math.max(1,+$("#gYolcu").value||1);$("#gKonakAlan").style.display=genel.tip==="O"?"none":"flex";ozetle()});

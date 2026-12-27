@@ -38,11 +38,11 @@ jobs:
         run: python3 scripts/fetch_prices.py --check tarih
       - name: Anahtar denetimi
         env:
-          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          IGNAV_KEY: ${{ secrets.IGNAV_KEY }}
         run: python3 scripts/fetch_prices.py --check anahtar
       - name: Kota denetimi
         env:
-          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          IGNAV_KEY: ${{ secrets.IGNAV_KEY }}
         run: python3 scripts/fetch_prices.py --check kota
       - id: matrix
         name: Rota matrisini oluştur
@@ -65,7 +65,7 @@ jobs:
           ref: ${{ github.ref_name }}
       - name: Rotayı sorgula
         env:
-          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          IGNAV_KEY: ${{ secrets.IGNAV_KEY }}
         run: >-
           python3 scripts/fetch_prices.py
           --route "${{ matrix.key }}"
@@ -98,8 +98,6 @@ jobs:
           path: partials
           merge-multiple: true
       - name: Sonuçları birleştir
-        env:
-          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
         run: python3 scripts/fetch_prices.py --merge partials
       - name: Sonuçları ve geçmişi commit'le
         run: |
