@@ -43,12 +43,25 @@ async function sor(govde) {
 
 function mesaj(m, tur) { const e = $('#mesaj'); e.textContent = m || ''; e.className = 'mesaj ' + (tur || ''); }
 
+// ---------- tarih kutuları ----------
+// Tarayıcının tarih kutusu biçimi kendi diline göre seçer; gün.ay.yıl her yerde aynı görünsün
+// diye yazı kutusu ayrıdır, gizli tarih kutusu değeri ve takvimi taşır.
+const trTarih = (t) => (t ? t.split('-').reverse().join('.') : '');
+function tarihCoz(m) {
+  const p = /^\s*(\d{1,2})[.\/\- ](\d{1,2})[.\/\- ](\d{4})\s*$/.exec(m) || /^\s*(\d{2})(\d{2})(\d{4})\s*$/.exec(m);
+  if (!p) return '';
+  const t = p[3] + '-' + p[2].padStart(2, '0') + '-' + p[1].padStart(2, '0');
+  const d = utc(t);
+  return !isNaN(d) && d.toISOString().slice(0, 10) === t ? t : '';
+}
+function tarihYaz(id, t) { $('#' + id).value = t; $('#' + id + 'Yazi').value = trTarih(t); }
+
 // ---------- ölçütler ----------
 function olcut() {
   return { bas: $('#bas').value, bit: $('#bit').value, gece: Number($('#gece').value), yolcu: Number($('#yolcu').value), kabin: $('#kabin').value };
 }
 function olcutHatasi(o) {
-  if (!o.bas || !o.bit) return 'Gidiş aralığının iki tarihini de girin.';
+  if (!o.bas || !o.bit) return 'Gidiş tarihlerini gün.ay.yıl olarak girin, örneğin 20.01.2027.';
   if (o.bas < bugun()) return 'Gidiş aralığı bugünden önce başlayamaz.';
   if (o.bit < o.bas) return 'Aralığın sonu başından önce olamaz.';
   if (farkGun(o.bas, o.bit) + 1 > 93) return 'Aralık en fazla 93 gün olabilir.';
@@ -335,7 +348,17 @@ async function rotaIslem(govde, sekme) {
 // ---------- olaylar ----------
 $('#yolcu').innerHTML = Array.from({ length: 9 }, (_, i) => '<option>' + (i + 1) + '</option>').join('');
 $('#olcut').addEventListener('submit', (e) => e.preventDefault());
-$('#olcut').addEventListener('input', () => ciz());
+$('#olcut').addEventListener('input', (e) => {
+  const id = e.target.id;
+  if (id === 'basYazi' || id === 'bitYazi') $('#' + id.slice(0, 3)).value = tarihCoz(e.target.value);
+  if (id === 'bas' || id === 'bit') $('#' + id + 'Yazi').value = trTarih(e.target.value);
+  ciz();
+});
+for (const id of ['bas', 'bit']) {
+  // Kutudan çıkınca 5/2/2027 gibi yazılanlar 05.02.2027 olur.
+  $('#' + id + 'Yazi').addEventListener('change', () => { if ($('#' + id).value) tarihYaz(id, $('#' + id).value); });
+  $('[data-takvim=' + id + ']').addEventListener('click', () => { const g = $('#' + id); try { g.showPicker(); } catch (e) { g.focus(); g.click(); } });
+}
 $('#sekmeler').addEventListener('click', (e) => { const b = e.target.closest('[data-sekme]'); if (b) { D.sekme = b.dataset.sekme; if (!D.is) mesaj(''); ciz(); } });
 $('.secici').addEventListener('click', (e) => { const b = e.target.closest('[data-olcu]'); if (b) { D.olcu = b.dataset.olcu; sakla('ucus-olcu', D.olcu); ciz(); } });
 $('#tara').addEventListener('click', () => { const o = olcut(); kuyruk(gorunenler().filter((r) => !taze(r, o)), false); });
@@ -373,7 +396,7 @@ addEventListener('beforeunload', (e) => { if (D.is) e.preventDefault(); });
     const s = await sor({ islem: 'durum' });
     Object.assign(D, { rotalar: s.rotalar, taramalar: s.taramalar, kota: s.kota });
     const o = ilkOlcut();
-    $('#bas').value = o.bas; $('#bit').value = o.bit; $('#gece').value = o.gece; $('#yolcu').value = o.yolcu; $('#kabin').value = o.kabin;
+    tarihYaz('bas', o.bas); tarihYaz('bit', o.bit); $('#gece').value = o.gece; $('#yolcu').value = o.yolcu; $('#kabin').value = o.kabin;
     $('#bas').min = $('#bit').min = bugun();
     mesaj('');
     ciz();

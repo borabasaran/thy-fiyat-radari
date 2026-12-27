@@ -16,7 +16,12 @@ h1{margin:0;font-size:clamp(1.5rem,3.4vw,2.1rem);font-weight:800;line-height:1.1
 .kota.az b{color:var(--amber)}
 
 .olcut{display:grid;grid-template-columns:repeat(2,minmax(150px,1.2fr)) repeat(2,minmax(84px,.6fr)) minmax(140px,1fr);gap:12px;margin:22px 0 6px}
-label{display:flex;flex-direction:column;gap:5px;font-size:.82rem;color:var(--soluk)}
+label,.alan{display:flex;flex-direction:column;gap:5px;font-size:.82rem;color:var(--soluk)}
+.tarih{position:relative;display:block}
+.tarih input[type=text]{padding-right:46px}
+.tarih input[type=date]{position:absolute;inset:auto 0 0 auto;width:44px;min-height:0;height:100%;padding:0;opacity:0;pointer-events:none}
+.tarih button{position:absolute;inset:0 0 0 auto;width:44px;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--soluk)}
+.tarih button:hover{color:var(--metin)}
 input,select{width:100%;min-height:44px;background:var(--acik);border:1px solid var(--cizgi);border-radius:8px;padding:8px 11px;color:var(--metin);font-family:var(--mono);font-size:.95rem}
 .not{margin:0 0 14px;font-size:.88rem;color:var(--soluk);min-height:1.5em}
 .not.kotu{color:var(--kirmizi-metin)}
@@ -102,8 +107,8 @@ dialog input,dialog select{background:var(--pano)}
 
 @media (max-width:860px){
   .olcut{grid-template-columns:repeat(6,1fr)}
-  .olcut label{grid-column:span 2}
-  .olcut label:nth-child(-n+2){grid-column:span 3}
+  .olcut>*{grid-column:span 2}
+  .olcut>:nth-child(-n+2){grid-column:span 3}
   .satir{grid-template-columns:1fr auto}
   .satir .fiyat{text-align:right;grid-column:2;grid-row:1}
   .satir .grafik{grid-column:1/-1}
