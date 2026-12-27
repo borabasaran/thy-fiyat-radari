@@ -15,6 +15,16 @@ h1{margin:0;font-size:clamp(1.5rem,3.4vw,2.1rem);font-weight:800;line-height:1.1
 .kota b{color:var(--metin);font-weight:600}
 .kota.az b{color:var(--amber)}
 
+.donemler{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
+.donemler~#olcutNot{margin-top:12px}
+.donemler button{display:grid;text-align:left;background:none;border:1px solid var(--cizgi);border-radius:8px;padding:7px 14px;min-height:52px;align-content:center;font-weight:700;font-size:.92rem;line-height:1.3;color:var(--soluk)}
+.donemler button small{font-family:var(--mono);font-weight:400;font-size:.76rem}
+.donemler button:hover{color:var(--metin)}
+.donemler button[aria-current=true]{background:var(--yuksek);border-color:var(--soluk);color:var(--metin)}
+.donemler .ekle{border-style:dashed}
+.donem-ozet{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;margin:18px 0 10px}
+.donem-ozet p{margin:0;font-size:.95rem}
+.donem-ozet p span{color:var(--soluk)}
 .olcut{display:grid;grid-template-columns:repeat(2,minmax(150px,1.2fr)) repeat(2,minmax(84px,.6fr)) minmax(140px,1fr);gap:12px;margin:22px 0 6px}
 label,.alan{display:flex;flex-direction:column;gap:5px;font-size:.82rem;color:var(--soluk)}
 .tarih{position:relative;display:block}
@@ -102,8 +112,31 @@ dialog h2{margin:0 0 14px;font-size:1.1rem}
 dialog input,dialog select{background:var(--pano)}
 #rKalkis,#rVaris{text-transform:uppercase}
 .ikili{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ikili .tam{grid-column:1/-1}
+dialog.genis{width:min(680px,calc(100vw - 28px))}
+fieldset{border:0;padding:0;margin:16px 0 8px}
+legend{font-size:.82rem;color:var(--soluk);padding:0;margin-bottom:6px}
+.bolge{padding:8px 0;border-top:1px solid var(--cizgi)}
+.bolge>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:0 10px}
+fieldset label{flex-direction:row;align-items:center;gap:9px;color:var(--metin);font-size:.9rem;min-height:36px}
+fieldset .bolge>label{font-weight:700}
+input[type=checkbox]{width:18px;height:18px;min-height:0;flex:none;accent-color:var(--kirmizi)}
 .pencere-alt{display:flex;flex-wrap:wrap;gap:10px}
 .pencere-alt span{flex:1}
+
+.kars-kap{overflow-x:auto;margin-top:6px}
+.kars{border-collapse:collapse;width:100%;font-size:.86rem}
+.kars th{text-align:left;font-weight:700;padding:10px 14px 10px 0;vertical-align:bottom;border-bottom:1px solid var(--cizgi);min-width:150px}
+.kars th small{display:block;font-family:var(--mono);font-weight:400;font-size:.76rem;color:var(--soluk)}
+.kars td{padding:0 14px 0 0;border-bottom:1px solid var(--cizgi);vertical-align:middle}
+.kars tr>:first-child{position:sticky;left:0;background:var(--pano);z-index:1;min-width:130px}
+.kars tbody th{vertical-align:middle;font-size:.95rem}
+.kars td button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 0;min-height:58px;color:var(--soluk);line-height:1.4}
+.kars td button:hover{color:var(--metin)}
+.kars td b{display:block;font-family:var(--mono);font-weight:600;font-size:1.02rem;color:var(--metin);white-space:nowrap}
+.kars td .eniyi b{color:var(--yesil)}
+.kars td.dis{color:var(--soluk)}
+.kars .duzey{margin:0;font-size:.78rem}
 
 @media (max-width:860px){
   .olcut{grid-template-columns:repeat(6,1fr)}
@@ -116,6 +149,9 @@ dialog input,dialog select{background:var(--pano)}
   .duzey{display:block;margin:0}
 }
 @media (max-width:480px){
+  .tarih input[type=text]{font-size:.88rem;padding-left:9px;padding-right:38px}.tarih button{width:38px}
+  .donemler{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;padding-inline:14px}.donemler button{flex:0 0 auto}
+  .kars th,.kars td{padding-right:10px}.kars th{min-width:128px}.kars tr>:first-child{min-width:96px}
   .secici{margin-left:0;width:100%}.secici button{flex:1}
   .eylem>.btn:not(.sade){flex:1 1 auto}
   .olcut{gap:10px}

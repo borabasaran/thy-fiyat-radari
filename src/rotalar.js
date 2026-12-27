@@ -18,3 +18,12 @@ export const ILK_ROTALAR = [
 
 // Yeni sürümden önce harcanan arama (GitHub'daki eski taramalar).
 export const ONCEKI_HARCAMA = 40;
+
+const bolgedekiler = (b) => ILK_ROTALAR.filter((x) => x.bolge === b).map((x) => x.kalkis + '-' + x.varis);
+
+// Hazır gelen dönemler (MEB 2026-2027 takvimi: yarıyıl tatili 25 Ocak - 5 Şubat, Ramazan Bayramı 9-11 Mart).
+// Gidiş aralığı, dönüş tatilin son hafta sonunu geçmeyecek biçimde seçildi.
+export const ILK_DONEMLER = [
+  { id: 'ocak-2027', ad: 'Ocak tatili', bas: '2027-01-23', bit: '2027-01-31', gece: 7, yolcu: 1, kabin: 'economy', rotalar: bolgedekiler('Asya') },
+  { id: 'bayram-2027', ad: 'Ramazan Bayramı', bas: '2027-03-05', bit: '2027-03-09', gece: 5, yolcu: 1, kabin: 'economy', rotalar: bolgedekiler('Avrupa') }
+];

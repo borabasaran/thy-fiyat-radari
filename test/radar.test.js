@@ -8,6 +8,7 @@ import { radarKur, ignavArayici, ServisHatasi, GUNLUK_SINIR } from '../src/radar
 import middleware, { oturumVar, _bellegiSifirla } from '../middleware.js';
 
 const SIMDI = Date.parse('2026-12-27T18:00:00Z');
+const ANAHTAR = '2027-01-20|2027-01-27|7|1|economy|0';
 const O = { bas: '2027-01-20', bit: '2027-01-27', gece: 7, yolcu: 1, kabin: 'economy' };
 
 function bacak(kodlar, yollar) {
@@ -86,7 +87,7 @@ test('aynı anda biten taramalar birbirini ezmez', async () => {
   const r = await Promise.all(['CAN', 'HKG', 'PEK', 'ICN', 'NRT', 'BER'].map((v) => x.calistir({ islem: 'tara', rota: 'IST-' + v, ...O })));
   assert.ok(r.every(([k]) => k === 200));
   const [, d] = await x.calistir({ islem: 'durum' });
-  assert.equal(Object.keys(d.taramalar).length, 6); assert.equal(d.kota.harcanan, 40 + 18);
+  assert.equal(Object.keys(d.sonuclar).length, 6); assert.equal(d.kota.harcanan, 40 + 18);
 });
 
 test('ilk adım başarısızsa önceki sonuç korunur; ikinci adım başarısızsa kısmi kaydedilir', async () => {
@@ -96,7 +97,7 @@ test('ilk adım başarısızsa önceki sonuç korunur; ikinci adım başarısız
   await c({ islem: 'tara', rota: 'IST-CAN', ...O });
   mod = 'hepsi';
   assert.equal((await c({ islem: 'tara', rota: 'IST-CAN', ...O, yeniden: true }))[0], 502);
-  assert.equal((await c({ islem: 'durum' }))[1].taramalar['IST-CAN'].durum, 'tamam');
+  assert.equal((await c({ islem: 'durum' }))[1].sonuclar['IST-CAN'][ANAHTAR].durum, 'tamam');
   assert.equal((await c({ islem: 'durum' }))[1].kota.harcanan, 43);
   mod = 'kesin';
   const [, y] = await c({ islem: 'tara', rota: 'IST-CAN', ...O, yeniden: true });
@@ -107,11 +108,11 @@ test('ilk adım başarısızsa önceki sonuç korunur; ikinci adım başarısız
 
 test('tek gün: 1 arama, aralık dışı reddedilir', async () => {
   const x = kur();
-  assert.equal((await x.calistir({ islem: 'gun', rota: 'IST-CAN', gidis: '2027-01-22' }))[0], 400);
+  assert.equal((await x.calistir({ islem: 'gun', ...O, rota: 'IST-CAN', gidis: '2027-01-22' }))[0], 400);
   await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O });
-  const [k, y] = await x.calistir({ islem: 'gun', rota: 'IST-CAN', gidis: '2027-01-22' });
+  const [k, y] = await x.calistir({ islem: 'gun', ...O, rota: 'IST-CAN', gidis: '2027-01-22' });
   assert.equal(k, 200); assert.equal(y.kota.harcanan, 44); assert.equal(y.tarama.kesin.length, 3);
-  assert.equal((await x.calistir({ islem: 'gun', rota: 'IST-CAN', gidis: '2027-03-22' }))[0], 400);
+  assert.equal((await x.calistir({ islem: 'gun', ...O, rota: 'IST-CAN', gidis: '2027-03-22' }))[0], 400);
 });
 
 test('rota ekle, düzenle, sil', async () => {
@@ -212,4 +213,58 @@ test('kayıt yazılamazsa tarama sonucu yine döner; eski sayaç bir kez düzelt
   const [k, y] = await x.calistir({ islem: 'tara', rota: 'IST-PEK', ...O });
   x.depo.yaz = yaz;
   assert.equal(k, 200); assert.equal(y.tarama.kesin.length, 2); assert.match(y.tarama.uyari, /kaydedilemedi/); assert.equal(y.kota.harcanan, 61);
+});
+
+const DONEM = { ad: 'Yaz tatili', bas: '2027-07-01', bit: '2027-07-20', gece: 10, yolcu: 2, kabin: 'economy', rotalar: ['IST-CAN', 'IST-JFK', 'IST-JFK', 'IST-YOK'] };
+
+test('farklı ölçütlerin sonuçları birbirini silmez, aynı ölçüt ortak kullanılır', async () => {
+  const x = kur(); const D2 = { ...O, bas: '2027-03-05', bit: '2027-03-09', gece: 5 };
+  await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O });
+  await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...D2 });
+  assert.equal(Object.keys((await x.calistir({ islem: 'durum' }))[1].sonuclar['IST-CAN']).length, 2);
+  assert.equal((await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O }))[1].kayitli, true);
+  assert.equal(x.cagri.length, 6);
+  const [, g] = await x.calistir({ islem: 'gun', rota: 'IST-CAN', gidis: '2027-03-06', ...D2 });
+  assert.equal(g.tarama.kesin.length, 3); assert.equal(g.tarama.gece, 5);
+});
+
+test('dönem: ekle, düzenle, sil ve denetimler', async () => {
+  const x = kur(); const c = (g) => x.calistir(g);
+  assert.deepEqual((await c({ islem: 'durum' }))[1].donemler.map((d) => [d.ad, d.rotalar.length]), [['Ocak tatili', 9], ['Ramazan Bayramı', 6]]);
+  const [k, y] = await c({ islem: 'donem_kaydet', ...DONEM });
+  assert.equal(k, 200); assert.equal(y.donemler.length, 3);
+  const yaz = y.donemler[2]; assert.deepEqual(yaz.rotalar, ['IST-CAN', 'IST-JFK']); assert.equal(yaz.yolcu, 2);
+  assert.equal((await c({ islem: 'donem_kaydet', ...DONEM, ad: 'YAZ TATİLİ' }))[0], 400);
+  for (const b of [{ ad: ' ' }, { ad: 'B', rotalar: [] }, { ad: 'B', bit: '2027-06-01' }, { ad: 'B', id: 'yok' }, { ad: 'B', bit: '2027-12-30' }]) assert.equal((await c({ islem: 'donem_kaydet', ...DONEM, ...b }))[0], 400, JSON.stringify(b));
+  const [, z] = await c({ islem: 'donem_kaydet', ...DONEM, id: yaz.id, bas: '2027-01-05', bit: '2027-01-10' });
+  assert.equal(z.donemler.length, 3); assert.equal(z.donemler[0].id, yaz.id, 'tarihe göre sıralanır');
+  assert.equal((await c({ islem: 'donem_sil', id: yaz.id }))[1].donemler.length, 2);
+  assert.equal((await c({ islem: 'donem_sil', id: yaz.id }))[0], 400);
+  for (let i = 0; i < 10; i++) assert.equal((await c({ islem: 'donem_kaydet', ...DONEM, ad: 'D' + i }))[0], 200);
+  assert.equal((await c({ islem: 'donem_kaydet', ...DONEM, ad: 'fazla' }))[0], 400);
+});
+
+test('rota değişikliği dönemlere yansır', async () => {
+  const x = kur(); const r = { kalkis: 'IST', varis: 'BKK', bolge: 'Asya', max_aktarma: '0' };
+  const oc = async () => (await x.calistir({ islem: 'durum' }))[1].donemler[0].rotalar;
+  await x.calistir({ islem: 'rota_kaydet', ...r, donem: 'ocak-2027' });
+  assert.ok((await oc()).includes('IST-BKK'));
+  await x.calistir({ islem: 'rota_kaydet', ...r, eski: 'IST-BKK', varis: 'SIN', donem: 'ocak-2027' });
+  const l = await oc(); assert.ok(l.includes('IST-SIN') && !l.includes('IST-BKK')); assert.equal(l.length, 10);
+  await x.calistir({ islem: 'rota_sil', rota: 'IST-SIN' });
+  assert.equal((await oc()).length, 9);
+});
+
+test('önceki sürümün kaydı taşınır; geçmiş ve fazla sonuçlar atılır', async () => {
+  const x = kur();
+  const t = (o) => ({ ...O, max_aktarma: 0, zaman: '2026-12-27T17:00:00.000Z', durum: 'tamam', takvim: [], kesin: [], arama: 3, ...o });
+  await x.depo.yaz('durum.json', { rotalar: [{ kalkis: 'IST', varis: 'CAN', kalkis_sehir: 'İ', varis_sehir: 'G', bolge: 'Asya', max_aktarma: 0 }], taramalar: { 'IST-CAN': t({}) }, harcanan: 67, gunluk: { gun: '', adet: 0 }, sayimDuzeltme: true }, null);
+  const [, d] = await x.calistir({ islem: 'durum' });
+  assert.equal(d.sonuclar['IST-CAN'][ANAHTAR].arama, 3); assert.equal(d.kota.harcanan, 67);
+  assert.deepEqual(d.donemler.map((y) => y.rotalar), [['IST-CAN']]);
+  assert.equal((await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O }))[1].kayitli, true);
+  await x.calistir({ islem: 'tara', rota: 'IST-CAN', bas: '2027-01-23', bit: '2027-01-31', gece: 7 });
+  for (let i = 1; i <= 12; i++) await x.calistir({ islem: 'tara', rota: 'IST-CAN', ...O, gece: 7 + i });
+  const s = (await x.calistir({ islem: 'durum' }))[1].sonuclar['IST-CAN'];
+  assert.equal(Object.keys(s).length, 8); assert.ok(s['2027-01-23|2027-01-31|7|1|economy|0'], 'dönemin sonucu korunur');
 });

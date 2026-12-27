@@ -170,3 +170,20 @@ export function rotaDenetle(g) {
   const max_aktarma = a === null || a === undefined || a === '' ? null : tamSayi(a, 'Aktarma', 0, 2);
   return { kalkis, varis, kalkis_sehir: metin(g.kalkis_sehir, 60) || kalkis, varis_sehir: metin(g.varis_sehir, 60) || varis, bolge, max_aktarma };
 }
+
+// Bir sonucu tanımlayan ölçütler. Aynı anahtar aynı aramadır; dönemler ve serbest arama ortak kullanır.
+export function olcutAnahtari(rota, o) {
+  return [o.bas, o.bit, o.gece, o.yolcu, o.kabin, rota.max_aktarma ?? '-'].join('|');
+}
+
+export const EN_COK_DONEM = 12;
+
+// Dönem: adı, gidiş aralığı, gece, yolcu, kabin ve rotaları olan kayıtlı arama.
+export function donemDenetle(g, bugun, rotaAnahtarlari) {
+  const ad = String(g.ad || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!ad) throw new GirdiHatasi('Döneme bir ad verin.');
+  const o = olcutDenetle(g, bugun);
+  const rotalar = [...new Set(Array.isArray(g.rotalar) ? g.rotalar.map(String) : [])].filter((k) => rotaAnahtarlari.includes(k));
+  if (!rotalar.length) throw new GirdiHatasi('Dönem için en az bir rota seçin.');
+  return { ad, ...o, rotalar };
+}

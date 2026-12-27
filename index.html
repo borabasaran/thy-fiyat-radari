@@ -18,14 +18,16 @@
 </header>
 
 <main>
+  <nav id="donemler" class="donemler" aria-label="Dönemler"></nav>
+  <div id="donemOzet" class="donem-ozet" hidden></div>
   <form id="olcut" class="olcut" autocomplete="off">
     <div class="alan"><label for="basYazi">Gidiş, en erken</label>
-      <span class="tarih"><input type="text" id="basYazi" inputmode="numeric" placeholder="gg.aa.yyyy" maxlength="10" required>
-        <input type="date" id="bas" tabindex="-1" aria-hidden="true">
+      <span class="tarih"><input type="text" id="basYazi" data-tarih="bas" inputmode="numeric" placeholder="gg.aa.yyyy" maxlength="10" required>
+        <input type="date" id="bas" data-gizli tabindex="-1" aria-hidden="true">
         <button type="button" data-takvim="bas" aria-label="Gidiş, en erken için takvimi aç"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 5h14v12H3zM3 8.5h14M6.5 3v3M13.5 3v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></span></div>
     <div class="alan"><label for="bitYazi">Gidiş, en geç</label>
-      <span class="tarih"><input type="text" id="bitYazi" inputmode="numeric" placeholder="gg.aa.yyyy" maxlength="10" required>
-        <input type="date" id="bit" tabindex="-1" aria-hidden="true">
+      <span class="tarih"><input type="text" id="bitYazi" data-tarih="bit" inputmode="numeric" placeholder="gg.aa.yyyy" maxlength="10" required>
+        <input type="date" id="bit" data-gizli tabindex="-1" aria-hidden="true">
         <button type="button" data-takvim="bit" aria-label="Gidiş, en geç için takvimi aç"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 5h14v12H3zM3 8.5h14M6.5 3v3M13.5 3v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></span></div>
     <label>Kaç gece<input type="number" id="gece" min="1" max="60" inputmode="numeric" required></label>
     <label>Yolcu<select id="yolcu"></select></label>
@@ -49,12 +51,14 @@
   <div id="ilerleme" class="ilerleme" hidden><span></span></div>
   <p id="mesaj" class="mesaj" role="status" aria-live="polite"></p>
 
+  <section id="karsilastir" aria-label="Dönem karşılaştırması" hidden></section>
   <section id="liste" aria-label="Rotalar"></section>
 
   <details class="aciklama">
     <summary>Fiyatlar nasıl bulunuyor?</summary>
     <p>Her rota iki adımda taranır. Önce aralıktaki bütün gidiş günlerinin en düşük fiyatı alınır; bu fiyatta havayolu bilgisi yoktur. Sonra en ucuz iki günde uçuşlar tek tek sorgulanır ve en ucuz THY uçuşu ile en ucuz seçenek kesinleşir.</p>
     <p>THY bazen başka bir günde daha ucuz olabilir. Ayrıntıdaki takvimde bir güne basıp o günün kesin fiyatını tek aramayla alabilirsiniz.</p>
+    <p>Dönem, adı ve rotaları olan kayıtlı bir aramadır. Her dönemin sonucu ayrı saklanır, "Karşılaştır" hepsini tek tabloda gösterir. Aynı rota ve tarihler iki yerde geçiyorsa bir kez aranır.</p>
     <p>Aynı ölçütlerle son 24 saatte taranan rotalar için kayıtlı sonuç kullanılır, arama harcanmaz. "Olağan aralık" rotanın geneline aittir, mevsimi hesaba katmaz. Fiyatlar toplam gidiş-dönüş fiyatıdır ve satın alırken değişebilir.</p>
   </details>
 </main>
@@ -76,6 +80,35 @@
       <span></span>
       <button type="button" class="btn ikincil" id="rotaVazgec">Vazgeç</button>
       <button type="submit" class="btn" id="rotaKaydet">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="donemPencere" class="genis">
+  <form method="dialog" id="donemForm" autocomplete="off">
+    <h2 id="donemBaslik">Dönem ekle</h2>
+    <div class="ikili">
+      <label class="tam">Dönemin adı<input id="dAd" maxlength="40" placeholder="Yaz tatili" required></label>
+      <div class="alan"><label for="dBasYazi">Gidiş, en erken</label>
+        <span class="tarih"><input type="text" id="dBasYazi" data-tarih="dBas" inputmode="numeric" placeholder="gg.aa.yyyy" maxlength="10" required>
+          <input type="date" id="dBas" data-gizli tabindex="-1" aria-hidden="true">
+          <button type="button" data-takvim="dBas" aria-label="Gidiş, en erken için takvimi aç"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 5h14v12H3zM3 8.5h14M6.5 3v3M13.5 3v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></span></div>
+      <div class="alan"><label for="dBitYazi">Gidiş, en geç</label>
+        <span class="tarih"><input type="text" id="dBitYazi" data-tarih="dBit" inputmode="numeric" placeholder="gg.aa.yyyy" maxlength="10" required>
+          <input type="date" id="dBit" data-gizli tabindex="-1" aria-hidden="true">
+          <button type="button" data-takvim="dBit" aria-label="Gidiş, en geç için takvimi aç"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 5h14v12H3zM3 8.5h14M6.5 3v3M13.5 3v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></span></div>
+      <label>Kaç gece<input type="number" id="dGece" min="1" max="60" inputmode="numeric" required></label>
+      <label>Yolcu<select id="dYolcu"></select></label>
+      <label class="tam">Kabin<select id="dKabin"></select></label>
+    </div>
+    <fieldset id="dRotalar"><legend>Rotalar</legend><div></div></fieldset>
+    <p id="dSayi" class="not" role="status"></p>
+    <p id="donemHata" class="mesaj kotu" role="alert"></p>
+    <div class="pencere-alt">
+      <button type="button" class="btn tehlike" id="donemSil" hidden>Dönemi sil</button>
+      <span></span>
+      <button type="button" class="btn ikincil" id="donemVazgec">Vazgeç</button>
+      <button type="submit" class="btn" id="donemKaydet">Kaydet</button>
     </div>
   </form>
 </dialog>
